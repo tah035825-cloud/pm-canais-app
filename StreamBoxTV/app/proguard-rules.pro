@@ -1,0 +1,4 @@
+-keep class com.streambox.tv.data.remote.model.** { *; }
+-keep class com.streambox.tv.data.local.** { *; }
+-dontwarn okhttp3.**
+-dontwarn retrofit2.**
