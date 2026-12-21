@@ -1,9 +1,0 @@
-{
-  "latest_version_code": 2,
-  "latest_version_name": "1.1.0",
-  "apk_url": "https://github.com/Zizau2ew1/pm-canais-app/releases/latest/download/PMCanais.apk",
-  "force_update": false,
-  "changelog": "Melhorias de fluidez no player HLS, novo visual estilo Apple TV e correções de estabilidade.",
-  "default_server_url": "http://luinsponps.com",
-  "notice": "Bem-vindo ao PM Canais! Nova atualização disponível."
-}
