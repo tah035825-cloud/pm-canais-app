@@ -1,0 +1,9 @@
+{
+  "latest_version_code": 1,
+  "latest_version_name": "1.0.0",
+  "apk_url": "https://github.com/tah035825-cloud/pm-canais-app/releases/latest/download/PMCanais.apk",
+  "force_update": false,
+  "changelog": "Versão inicial do PM Canais com visual estilo Apple TV.",
+  "default_server_url": "http://luinsponps.com",
+  "notice": "Bem-vindo ao PM Canais!"
+}
