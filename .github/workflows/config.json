@@ -1,9 +1,9 @@
 {
-  "latest_version_code": 1,
-  "latest_version_name": "1.0.0",
+  "latest_version_code": 3,
+  "latest_version_name": "1.2.0",
   "apk_url": "https://github.com/tah035825-cloud/pm-canais-app/releases/latest/download/PMCanais.apk",
   "force_update": false,
-  "changelog": "Versão inicial do PM Canais com visual estilo Apple TV.",
+  "changelog": "Canais mais rápidos, botão Voltar corrigido, login via QR Code pelo celular, categorias adultas por último e nova aba Vistos por último.",
   "default_server_url": "http://luinsponps.com",
   "notice": "Bem-vindo ao PM Canais!"
 }
