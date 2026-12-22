@@ -35,12 +35,26 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tv
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -151,12 +165,45 @@ fun StreamBoxRoot(vm: MainViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "PM Canais",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .border(
+                            width = 3.dp,
+                            brush = Brush.sweepGradient(
+                                colors = listOf(
+                                    Color(0xFF009C3B),
+                                    Color(0xFFFFDF00),
+                                    Color(0xFF0077FF),
+                                    Color(0xFF009C3B)
+                                )
+                            ),
+                            shape = CircleShape
+                        )
+                        .background(Color(0xFF07111E))
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.mipmap.ic_launcher),
+                        contentDescription = "Patoense TV",
+                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                    )
+                }
+                Text(
+                    text = "PATOENSE TV",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.5.sp,
+                    color = Color(0xFFF5F7FA)
+                )
+            }
             Text(
                 text = activeProfile?.name ?: "Sem lista ativa",
                 style = MaterialTheme.typography.bodySmall,
@@ -168,28 +215,75 @@ fun StreamBoxRoot(vm: MainViewModel) {
 
             AppSection.entries.forEach { item ->
                 val isSelected = item == section
-                Box(
+                val itemIcon = when (item) {
+                    AppSection.LIVE -> Icons.Default.LiveTv
+                    AppSection.MOVIES -> Icons.Default.Movie
+                    AppSection.SERIES -> Icons.Default.Tv
+                    AppSection.RECENT -> Icons.Default.History
+                    AppSection.FAVORITES -> Icons.Default.Favorite
+                    AppSection.PROFILES -> Icons.Default.Person
+                    AppSection.SETTINGS -> Icons.Default.Settings
+                }
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                            if (isSelected) Color.White.copy(alpha = 0.08f)
                             else Color.Transparent
                         )
                         .border(
                             width = if (isSelected) 1.dp else 0.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            shape = RoundedCornerShape(10.dp)
+                            color = if (isSelected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+                            shape = RoundedCornerShape(12.dp)
                         )
                         .clickable { vm.selectSection(item) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF009C3B))
+                        )
+                    } else {
+                        Icon(
+                            imageVector = itemIcon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Text(
                         text = item.label,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
+            }
+
+            Spacer(Modifier.weight(1f))
+            val clockText = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Icon(
+                    Icons.Default.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = clockText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -258,51 +352,14 @@ fun StreamBoxRoot(vm: MainViewModel) {
     }
 
     if (selectedSeries != null) {
-        val s = selectedSeries!!
-        AlertDialog(
-            onDismissRequest = { vm.closeSeriesEpisodes() },
-            title = { Text(s.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = {
-                if (isLoadingEpisodes) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                        Text("Carregando episódios...")
-                    }
-                } else if (seriesEpisodes.isEmpty()) {
-                    Text("Nenhum episódio disponível para esta série.")
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.height(320.dp).fillMaxWidth()
-                    ) {
-                        items(seriesEpisodes, key = { it.streamId }) { ep ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable { vm.playEpisode(ep) }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text(ep.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.closeSeriesEpisodes() }) {
-                    Text("Fechar")
-                }
-            }
+        SeriesDetailScreen(
+            series = selectedSeries!!,
+            episodes = seriesEpisodes,
+            isLoading = isLoadingEpisodes,
+            onBack = { vm.closeSeriesEpisodes() },
+            onPlayEpisode = { vm.playEpisode(it) }
         )
+        return
     }
 
     if (availableUpdate != null) {
@@ -359,24 +416,50 @@ fun CatalogScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                text = "${title.uppercase()} • CANAIS",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
                 placeholder = { Text("Buscar canal ou filme...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.width(280.dp)
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             items(categories) { cat ->
-                FilterChip(
-                    selected = cat == selectedCategory,
-                    onClick = { onSelectCategory(cat) },
-                    label = { Text(cat, maxLines = 1) }
-                )
+                val selected = cat == selectedCategory
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSelectCategory(cat) }
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = cat,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1
+                    )
+                    if (selected) {
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(28.dp)
+                                .height(2.dp)
+                                .background(Color(0xFF009C3B), RoundedCornerShape(2.dp))
+                        )
+                    }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -410,8 +493,16 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
         targetValue = if (isFocused) 1.06f else 1f,
         label = "card_focus_scale"
     )
-    val borderColor = if (isFocused) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.12f)
-    val cardBg = if (isFocused) Color(0xFF232838) else MaterialTheme.colorScheme.surfaceVariant
+    val focusBrush = if (isFocused) {
+        Brush.linearGradient(
+            colors = listOf(Color(0xFF009C3B), Color(0xFFFFDF00), Color(0xFF0077FF))
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.12f))
+        )
+    }
+    val cardBg = if (isFocused) Color(0xFF1A2E47) else MaterialTheme.colorScheme.surfaceVariant
 
     Column(
         modifier = Modifier
@@ -423,8 +514,8 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
             .clip(RoundedCornerShape(16.dp))
             .background(cardBg)
             .border(
-                width = if (isFocused) 2.dp else 1.dp,
-                color = borderColor,
+                width = if (isFocused) 2.5.dp else 1.dp,
+                brush = focusBrush,
                 shape = RoundedCornerShape(16.dp)
             )
             .clickable { onClick() }
@@ -771,4 +862,189 @@ fun ParentalPinDialog(onDismiss: () -> Unit, onConfirm: (String) -> Boolean) {
             TextButton(onClick = onDismiss) { Text("Cancelar") }
         }
     )
+}
+
+@Composable
+fun SeriesDetailScreen(
+    series: ChannelEntity,
+    episodes: List<ChannelEntity>,
+    isLoading: Boolean,
+    onBack: () -> Unit,
+    onPlayEpisode: (ChannelEntity) -> Unit
+) {
+    BackHandler { onBack() }
+
+    val seasons = remember(episodes) {
+        episodes.map { ep ->
+            val match = Regex("^T(\\d+)E").find(ep.name)
+            match?.groupValues?.get(1) ?: "1"
+        }.distinct()
+    }
+    var selectedSeason by remember(seasons) { mutableStateOf(seasons.firstOrNull() ?: "1") }
+    val filteredEpisodes = remember(episodes, selectedSeason) {
+        episodes.filter { it.name.startsWith("T${selectedSeason}E") }
+            .ifEmpty { episodes }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF0D1E33), Color(0xFF07111E))
+                )
+            )
+            .padding(28.dp)
+    ) {
+        // Hero estilo Netflix: capa + título + sinopse + botão Assistir
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(150.dp)
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF152740))
+                    .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (series.logoUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = series.logoUrl,
+                        contentDescription = series.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(Icons.Default.Tv, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = series.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(series.category, color = Color(0xFF009C3B), fontWeight = FontWeight.SemiBold)
+                    if (series.year.isNotBlank()) Text("• ${series.year}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (series.rating.isNotBlank()) Text("• ★ ${series.rating}", color = Color(0xFFFFDF00))
+                }
+                if (series.plot.isNotBlank()) {
+                    Text(
+                        text = series.plot,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFCBD5E1),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val firstEp = filteredEpisodes.firstOrNull()
+                    if (firstEp != null) {
+                        Button(onClick = { onPlayEpisode(firstEp) }) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Assistir T${selectedSeason}E01")
+                        }
+                    }
+                    OutlinedButton(onClick = onBack) {
+                        Text("Voltar")
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // Seletor de Temporadas
+        if (seasons.size > 1) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(seasons) { s ->
+                    val active = s == selectedSeason
+                    FilterChip(
+                        selected = active,
+                        onClick = { selectedSeason = s },
+                        label = { Text("Temporada $s") }
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
+        // Lista de Episódios estilo Netflix
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(color = Color(0xFF009C3B))
+                    Text("Carregando episódios...")
+                }
+            }
+        } else if (filteredEpisodes.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Nenhum episódio disponível para esta série.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(filteredEpisodes, key = { it.streamId }) { ep ->
+                    var focused by remember { mutableStateOf(false) }
+                    val scale by animateFloatAsState(if (focused) 1.02f else 1f, label = "ep_scale")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .onFocusChanged { focused = it.isFocused }
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (focused) Color(0xFF1A2E47) else Color(0xFF111D2E))
+                            .border(
+                                width = if (focused) 2.dp else 1.dp,
+                                color = if (focused) Color(0xFF009C3B) else Color.White.copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable { onPlayEpisode(ep) }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(110.dp)
+                                .height(64.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF07111E)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = if (focused) Color(0xFFFFDF00) else Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = ep.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Toque OK no controle para reproduzir",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
