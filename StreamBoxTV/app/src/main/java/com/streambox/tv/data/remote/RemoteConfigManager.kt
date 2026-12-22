@@ -1,0 +1,73 @@
+package com.streambox.tv.data.remote
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import com.google.gson.Gson
+import com.google.gson.annotations.SerializedName
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+
+data class RemoteAppConfig(
+    @SerializedName("latest_version_code") val latestVersionCode: Int = 1,
+    @SerializedName("latest_version_name") val latestVersionName: String = "1.0.0",
+    @SerializedName("apk_url") val apkUrl: String = "",
+    @SerializedName("force_update") val forceUpdate: Boolean = false,
+    @SerializedName("changelog") val changelog: String = "",
+    @SerializedName("default_server_url") val defaultServerUrl: String = "",
+    @SerializedName("notice") val notice: String = ""
+)
+
+object RemoteConfigManager {
+    private const val PREFS_NAME = "pm_canais_remote"
+    private const val KEY_CONFIG_URL = "remote_config_url"
+
+    // URL padrão do seu repositório no GitHub onde ficará o config.json
+    const val DEFAULT_CONFIG_URL = "https://raw.githubusercontent.com/tah035825-cloud/pm-canais-app/main/config.json"
+
+    private val gson = Gson()
+
+    fun getConfigUrl(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_CONFIG_URL, DEFAULT_CONFIG_URL) ?: DEFAULT_CONFIG_URL
+    }
+
+    fun setConfigUrl(context: Context, url: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_CONFIG_URL, url.trim()).apply()
+    }
+
+    suspend fun fetchConfig(url: String): Result<RemoteAppConfig> = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url(url.trim()).build()
+            NetworkClient.okHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP ${response.code} ao consultar servidor"))
+                }
+                val body = response.body?.string().orEmpty()
+                val config = gson.fromJson(body, RemoteAppConfig::class.java)
+                    ?: return@withContext Result.failure(Exception("Resposta JSON inválida"))
+                Result.success(config)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun enqueueApkDownload(context: Context, apkUrl: String, versionName: String): Long {
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val request = DownloadManager.Request(Uri.parse(apkUrl.trim()))
+            .setTitle("PM Canais v$versionName")
+            .setDescription("Baixando atualização do servidor...")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalFilesDir(
+                context,
+                Environment.DIRECTORY_DOWNLOADS,
+                "PMCanais-v$versionName.apk"
+            )
+            .setMimeType("application/vnd.android.package-archive")
+        return dm.enqueue(request)
+    }
+}
