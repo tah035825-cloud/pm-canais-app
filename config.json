@@ -1,9 +1,9 @@
 {
-  "latest_version_code": 5,
-  "latest_version_name": "1.2.1",
+  "latest_version_code": 6,
+  "latest_version_name": "1.3.0",
   "apk_url": "https://github.com/tah035825-cloud/pm-canais-app/releases/latest/download/PMCanais.apk",
   "force_update": false,
-  "changelog": "Canais mais rápidos, botão Voltar corrigido, login via QR Code pelo celular, categorias adultas por último e nova aba Vistos por último.",
+  "changelog": "Correção nas séries: agora abre a lista de temporadas e episódios reais antes de reproduzir.",
   "default_server_url": "http://luinsponps.com",
   "notice": "Bem-vindo ao PM Canais!"
 }
