@@ -40,3 +40,15 @@ data class XtreamStream(
     @SerializedName("releaseDate") val releaseDate: String? = null,
     @SerializedName("is_adult") val isAdult: String? = null
 )
+
+data class XtreamSeriesInfoResponse(
+    @SerializedName("episodes") val episodes: Map<String, List<XtreamEpisode>>? = null
+)
+
+data class XtreamEpisode(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("episode_num") val episodeNum: Int? = null,
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("container_extension") val containerExtension: String? = null,
+    @SerializedName("season") val season: Int? = null
+)

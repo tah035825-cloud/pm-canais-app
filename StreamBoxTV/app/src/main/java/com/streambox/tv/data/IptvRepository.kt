@@ -46,6 +46,38 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
         else db.epgDao().getUpcomingForChannel(profileId, epgChannelId, System.currentTimeMillis())
     }
 
+    suspend fun getSeriesEpisodes(profile: ProfileEntity, series: ChannelEntity): Result<List<ChannelEntity>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val base = profile.serverUrl.trim().trimEnd('/')
+                val rawSeriesId = series.streamId.removePrefix("series_")
+                val api = NetworkClient.createXtreamService("$base/")
+                val info = api.getSeriesInfo(profile.username, profile.password, rawSeriesId)
+                val episodeList = mutableListOf<ChannelEntity>()
+
+                info.episodes.orEmpty().toSortedMap(compareBy { it.toIntOrNull() ?: 999 }).forEach { (seasonKey, eps) ->
+                    eps.sortedBy { it.episodeNum ?: 0 }.forEach { ep ->
+                        val epId = ep.id ?: return@forEach
+                        val ext = ep.containerExtension.orEmpty().ifBlank { "mp4" }
+                        val epNum = ep.episodeNum ?: 0
+                        val epTitle = ep.title.orEmpty().ifBlank { "Episódio $epNum" }
+                        episodeList.add(
+                            series.copy(
+                                id = series.id, // mantém referência ao registro da série para favoritos/histórico
+                                streamId = "ep_$epId",
+                                name = "T${seasonKey}E${epNum.toString().padStart(2, '0')} • $epTitle",
+                                streamUrl = "$base/series/${profile.username}/${profile.password}/$epId.$ext",
+                                contentType = ContentType.MOVIE.name
+                            )
+                        )
+                    }
+                }
+                Result.success(episodeList)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
     suspend fun activateProfile(profileId: Long) = withContext(Dispatchers.IO) {
         db.profileDao().deactivateAll()
         db.profileDao().activate(profileId)

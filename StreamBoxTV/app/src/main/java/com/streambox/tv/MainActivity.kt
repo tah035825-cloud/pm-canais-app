@@ -111,6 +111,9 @@ fun StreamBoxRoot(vm: MainViewModel) {
     val pendingAdult by vm.pendingAdultChannel.collectAsState()
     val availableUpdate by vm.availableUpdate.collectAsState()
     val isCheckingUpdate by vm.isCheckingUpdate.collectAsState()
+    val selectedSeries by vm.selectedSeries.collectAsState()
+    val seriesEpisodes by vm.seriesEpisodes.collectAsState()
+    val isLoadingEpisodes by vm.isLoadingEpisodes.collectAsState()
 
     LaunchedEffect(Unit) {
         vm.checkForUpdates(silent = true)
@@ -251,6 +254,54 @@ fun StreamBoxRoot(vm: MainViewModel) {
         ParentalPinDialog(
             onDismiss = { vm.cancelParentalDialog() },
             onConfirm = { pin -> vm.submitParentalPin(pin) }
+        )
+    }
+
+    if (selectedSeries != null) {
+        val s = selectedSeries!!
+        AlertDialog(
+            onDismissRequest = { vm.closeSeriesEpisodes() },
+            title = { Text(s.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = {
+                if (isLoadingEpisodes) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Text("Carregando episódios...")
+                    }
+                } else if (seriesEpisodes.isEmpty()) {
+                    Text("Nenhum episódio disponível para esta série.")
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.height(320.dp).fillMaxWidth()
+                    ) {
+                        items(seriesEpisodes, key = { it.streamId }) { ep ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable { vm.playEpisode(ep) }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text(ep.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.closeSeriesEpisodes() }) {
+                    Text("Fechar")
+                }
+            }
         )
     }
 

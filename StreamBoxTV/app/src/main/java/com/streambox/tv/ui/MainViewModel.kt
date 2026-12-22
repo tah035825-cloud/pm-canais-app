@@ -152,18 +152,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _statusMessage.value = null
     }
 
+    private val _selectedSeries = MutableStateFlow<ChannelEntity?>(null)
+    val selectedSeries: StateFlow<ChannelEntity?> = _selectedSeries.asStateFlow()
+
+    private val _seriesEpisodes = MutableStateFlow<List<ChannelEntity>>(emptyList())
+    val seriesEpisodes: StateFlow<List<ChannelEntity>> = _seriesEpisodes.asStateFlow()
+
+    private val _isLoadingEpisodes = MutableStateFlow(false)
+    val isLoadingEpisodes: StateFlow<Boolean> = _isLoadingEpisodes.asStateFlow()
+
     fun openChannel(channel: ChannelEntity) {
         if (channel.isAdult && _parentalEnabled.value) {
             _pendingAdultChannel.value = channel
+        } else if (channel.contentType == ContentType.SERIES.name && channel.streamId.startsWith("series_")) {
+            openSeriesEpisodes(channel)
         } else {
             playChannel(channel)
         }
     }
 
+    private fun openSeriesEpisodes(series: ChannelEntity) {
+        val profile = activeProfile.value ?: return
+        _selectedSeries.value = series
+        _seriesEpisodes.value = emptyList()
+        _isLoadingEpisodes.value = true
+        viewModelScope.launch {
+            val result = repo.getSeriesEpisodes(profile, series)
+            _isLoadingEpisodes.value = false
+            result.onSuccess { eps ->
+                _seriesEpisodes.value = eps
+                if (eps.isEmpty()) {
+                    _statusMessage.value = "Nenhum episódio encontrado para esta série."
+                }
+            }.onFailure { err ->
+                _statusMessage.value = "Erro ao carregar episódios: ${err.message}"
+                _selectedSeries.value = null
+            }
+        }
+    }
+
+    fun closeSeriesEpisodes() {
+        _selectedSeries.value = null
+        _seriesEpisodes.value = emptyList()
+    }
+
+    fun playEpisode(episode: ChannelEntity) {
+        _selectedSeries.value = null
+        playChannel(episode)
+    }
+
     fun submitParentalPin(pin: String): Boolean {
         val ok = parentalPrefs.verifyPin(pin)
         if (ok) {
-            _pendingAdultChannel.value?.let { playChannel(it) }
+            _pendingAdultChannel.value?.let { ch ->
+                if (ch.contentType == ContentType.SERIES.name && ch.streamId.startsWith("series_")) {
+                    openSeriesEpisodes(ch)
+                } else {
+                    playChannel(ch)
+                }
+            }
             _pendingAdultChannel.value = null
         }
         return ok

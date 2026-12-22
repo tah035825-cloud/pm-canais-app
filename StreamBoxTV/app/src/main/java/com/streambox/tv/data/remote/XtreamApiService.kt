@@ -2,6 +2,7 @@ package com.streambox.tv.data.remote
 
 import com.streambox.tv.data.remote.model.XtreamAuthResponse
 import com.streambox.tv.data.remote.model.XtreamCategory
+import com.streambox.tv.data.remote.model.XtreamSeriesInfoResponse
 import com.streambox.tv.data.remote.model.XtreamStream
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -58,6 +59,14 @@ interface XtreamApiService {
         @Query("password") password: String,
         @Query("action") action: String = "get_series"
     ): List<XtreamStream>
+
+    @GET("player_api.php")
+    suspend fun getSeriesInfo(
+        @Query("username") username: String,
+        @Query("password") password: String,
+        @Query("series_id") seriesId: String,
+        @Query("action") action: String = "get_series_info"
+    ): XtreamSeriesInfoResponse
 }
 
 object NetworkClient {
