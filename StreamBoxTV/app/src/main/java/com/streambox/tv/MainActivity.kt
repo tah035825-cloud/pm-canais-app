@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -139,7 +141,11 @@ fun StreamBoxRoot(vm: MainViewModel) {
         }
     }
 
-    // Botão Voltar previsível na TV: limpa busca -> volta para Ao Vivo
+    // Botão Voltar previsível na TV: fecha player -> fecha série -> limpa busca -> volta para Ao Vivo
+    BackHandler(enabled = playing != null) {
+        vm.closePlayer()
+    }
+
     BackHandler(enabled = playing == null && (searchQuery.isNotBlank() || section != AppSection.LIVE)) {
         if (searchQuery.isNotBlank()) {
             vm.updateSearch("")
@@ -1009,13 +1015,19 @@ fun SeriesDetailScreen(
                 Text("Nenhum episódio disponível para esta série.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
+            val firstEpFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(filteredEpisodes) {
+                runCatching { firstEpFocus.requestFocus() }
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(filteredEpisodes, key = { it.streamId }) { ep ->
+                items(filteredEpisodes.size, key = { filteredEpisodes[it].streamId }) { index ->
+                    val ep = filteredEpisodes[index]
                     var focused by remember { mutableStateOf(false) }
                     val scale by animateFloatAsState(if (focused) 1.02f else 1f, label = "ep_scale")
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(if (index == 0) Modifier.focusRequester(firstEpFocus) else Modifier)
                             .graphicsLayer { scaleX = scale; scaleY = scale }
                             .onFocusChanged { focused = it.isFocused }
                             .clip(RoundedCornerShape(14.dp))
