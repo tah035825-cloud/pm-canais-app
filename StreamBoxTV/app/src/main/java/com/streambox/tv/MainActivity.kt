@@ -133,6 +133,12 @@ fun StreamBoxRoot(vm: MainViewModel) {
         vm.checkForUpdates(silent = true)
     }
 
+    LaunchedEffect(profiles) {
+        if (profiles.isEmpty() && section == AppSection.LIVE) {
+            vm.selectSection(AppSection.PROFILES)
+        }
+    }
+
     // Botão Voltar previsível na TV: limpa busca -> volta para Ao Vivo
     BackHandler(enabled = playing == null && (searchQuery.isNotBlank() || section != AppSection.LIVE)) {
         if (searchQuery.isNotBlank()) {
@@ -150,7 +156,8 @@ fun StreamBoxRoot(vm: MainViewModel) {
             onBack = { vm.closePlayer() },
             onNextChannel = { vm.playAdjacentChannel(1) },
             onPrevChannel = { vm.playAdjacentChannel(-1) },
-            onToggleFavorite = { vm.toggleFavorite(playing!!) }
+            onToggleFavorite = { vm.toggleFavorite(playing!!) },
+            onSavePosition = { pos -> vm.savePlaybackPosition(playing!!.id, pos) }
         )
         return
     }
@@ -336,9 +343,11 @@ fun StreamBoxRoot(vm: MainViewModel) {
                     selectedCategory = selectedCategory ?: "Todas",
                     searchQuery = searchQuery,
                     channels = channels,
+                    isSyncing = isSyncing,
                     onSelectCategory = { vm.selectCategory(it) },
                     onSearchChange = { vm.updateSearch(it) },
-                    onClickChannel = { vm.openChannel(it) }
+                    onClickChannel = { vm.openChannel(it) },
+                    onRefreshList = { vm.refreshActiveProfile(silent = false) }
                 )
             }
         }
@@ -406,9 +415,11 @@ fun CatalogScreen(
     selectedCategory: String,
     searchQuery: String,
     channels: List<ChannelEntity>,
+    isSyncing: Boolean = false,
     onSelectCategory: (String) -> Unit,
     onSearchChange: (String) -> Unit,
-    onClickChannel: (ChannelEntity) -> Unit
+    onClickChannel: (ChannelEntity) -> Unit,
+    onRefreshList: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -422,14 +433,21 @@ fun CatalogScreen(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
             )
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = { Text("Buscar canal ou filme...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.width(280.dp)
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onRefreshList, enabled = !isSyncing) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isSyncing) "Atualizando..." else "Atualizar Lista")
+                }
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Buscar canal ou filme...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.width(240.dp)
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
 

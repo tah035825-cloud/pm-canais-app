@@ -57,17 +57,53 @@ object RemoteConfigManager {
     }
 
     fun enqueueApkDownload(context: Context, apkUrl: String, versionName: String): Long {
+        val fileName = "PatoenseTV-v$versionName.apk"
+        val destFile = java.io.File(
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+            fileName
+        )
+        if (destFile.exists()) destFile.delete()
+
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request = DownloadManager.Request(Uri.parse(apkUrl.trim()))
-            .setTitle("PM Canais v$versionName")
-            .setDescription("Baixando atualização do servidor...")
+            .setTitle("Patoense TV v$versionName")
+            .setDescription("Baixando atualização...")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(
                 context,
                 Environment.DIRECTORY_DOWNLOADS,
-                "PMCanais-v$versionName.apk"
+                fileName
             )
             .setMimeType("application/vnd.android.package-archive")
-        return dm.enqueue(request)
+        val downloadId = dm.enqueue(request)
+
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: android.content.Intent?) {
+                val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
+                if (id == downloadId) {
+                    runCatching { context.applicationContext.unregisterReceiver(this) }
+                    if (destFile.exists()) {
+                        val apkUri = androidx.core.content.FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            destFile
+                        )
+                        val installIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                            setDataAndType(apkUri, "application/vnd.android.package-archive")
+                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(installIntent)
+                    }
+                }
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context.applicationContext,
+            receiver,
+            android.content.IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED
+        )
+        return downloadId
     }
 }

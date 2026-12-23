@@ -49,6 +49,9 @@ interface ChannelDao {
     @Query("UPDATE channels SET lastWatchedAt = :timestamp WHERE id = :id")
     suspend fun markWatched(id: Long, timestamp: Long)
 
+    @Query("UPDATE channels SET lastPositionMs = :positionMs WHERE id = :id")
+    suspend fun savePlaybackPosition(id: Long, positionMs: Long)
+
     @Query("SELECT DISTINCT category FROM channels WHERE profileId = :profileId AND contentType = :type ORDER BY category ASC")
     fun observeCategories(profileId: Long, type: String): Flow<List<String>>
 

@@ -39,7 +39,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val parentalPrefs = app.parentalPrefs
 
     val profiles: StateFlow<List<ProfileEntity>> = repo.profilesFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _selectedSection = MutableStateFlow(AppSection.LIVE)
     val selectedSection: StateFlow<AppSection> = _selectedSection.asStateFlow()
@@ -75,7 +75,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .combine(MutableStateFlow(Unit)) { list, _ ->
             list.firstOrNull { it.isActive } ?: list.firstOrNull()
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val channels: StateFlow<List<ChannelEntity>> = combine(
         activeProfile,
@@ -105,7 +105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (section == AppSection.RECENT) filtered
             else filtered.sortedBy { ch -> if (ch.isAdult || isAdultCategory(ch.category)) 1 else 0 }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val categories: StateFlow<List<String>> = combine(
         activeProfile,
@@ -127,7 +127,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
             listOf("Todas") + sorted
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("Todas"))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, listOf("Todas"))
 
     private fun isAdultCategory(name: String): Boolean {
         val lower = name.lowercase()
@@ -263,6 +263,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteProfile(profile)
             _statusMessage.value = "Perfil removido."
+        }
+    }
+
+    fun savePlaybackPosition(channelId: Long, positionMs: Long) {
+        viewModelScope.launch {
+            repo.savePlaybackPosition(channelId, positionMs)
+        }
+    }
+
+    fun refreshActiveProfile(silent: Boolean = false) {
+        val profile = activeProfile.value ?: return
+        viewModelScope.launch {
+            if (!silent) _isSyncing.value = true
+            val result = repo.saveAndSyncProfile(profile)
+            if (!silent) _isSyncing.value = false
+            result.onSuccess { count ->
+                if (!silent) _statusMessage.value = "Lista atualizada! $count itens sincronizados."
+            }.onFailure { err ->
+                if (!silent) _statusMessage.value = "Erro ao atualizar lista: ${err.message}"
+            }
         }
     }
 

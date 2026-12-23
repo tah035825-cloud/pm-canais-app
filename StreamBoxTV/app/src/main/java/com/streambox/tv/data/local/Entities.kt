@@ -42,6 +42,7 @@ data class ChannelEntity(
     val isAdult: Boolean = false,
     val isFavorite: Boolean = false,
     val lastWatchedAt: Long = 0L,
+    val lastPositionMs: Long = 0L,
     val plot: String = "",
     val rating: String = "",
     val year: String = ""

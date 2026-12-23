@@ -37,6 +37,10 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
         db.channelDao().markWatched(channelId, System.currentTimeMillis())
     }
 
+    suspend fun savePlaybackPosition(channelId: Long, positionMs: Long) = withContext(Dispatchers.IO) {
+        db.channelDao().savePlaybackPosition(channelId, positionMs)
+    }
+
     suspend fun search(profileId: Long, query: String) = withContext(Dispatchers.IO) {
         db.channelDao().search(profileId, query)
     }
