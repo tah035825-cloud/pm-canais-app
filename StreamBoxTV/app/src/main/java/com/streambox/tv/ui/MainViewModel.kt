@@ -102,8 +102,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     ch.category.contains(q, ignoreCase = true)
                 matchesCat && matchesQuery
             }
-            if (section == AppSection.RECENT) filtered
-            else filtered.sortedBy { ch -> if (ch.isAdult || isAdultCategory(ch.category)) 1 else 0 }
+            if (section == AppSection.RECENT) {
+                filtered
+            } else if (section == AppSection.MOVIES || section == AppSection.SERIES) {
+                filtered.sortedWith(
+                    compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
+                        .thenByDescending { extractYear(it) }
+                        .thenByDescending { extractNumericId(it.streamId) }
+                )
+            } else {
+                filtered.sortedBy { ch -> if (chIsAdult(ch)) 1 else 0 }
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -122,12 +131,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         repo.observeCategories(profile.id, type).combine(flowOf(Unit)) { cats, _ ->
             val sorted = cats.sortedWith(
-                compareBy<String> { if (isAdultCategory(it)) 1 else 0 }
+                compareBy<String> { if (isAdultCategory(it)) 2 else if (isHighlightCategory(it)) 0 else 1 }
                     .thenBy { it.lowercase() }
             )
             listOf("Todas") + sorted
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, listOf("Todas"))
+
+    private fun chIsAdult(ch: ChannelEntity): Boolean =
+        ch.isAdult || isAdultCategory(ch.category)
+
+    private fun isHighlightCategory(name: String): Boolean {
+        val lower = name.lowercase()
+        return listOf("lançamento", "lancamento", "novo", "novidade", "recente", "2026", "2025", "cinema")
+            .any { lower.contains(it) }
+    }
+
+    private fun extractYear(ch: ChannelEntity): Int {
+        val fromYear = Regex("(20\\d{2}|19\\d{2})").find(ch.year)?.value?.toIntOrNull()
+        if (fromYear != null) return fromYear
+        val fromName = Regex("\\b(20\\d{2}|19\\d{2})\\b").find(ch.name)?.value?.toIntOrNull()
+        return fromName ?: 0
+    }
+
+    private fun extractNumericId(streamId: String): Long {
+        return streamId.substringAfterLast("_").toLongOrNull() ?: 0L
+    }
 
     private fun isAdultCategory(name: String): Boolean {
         val lower = name.lowercase()

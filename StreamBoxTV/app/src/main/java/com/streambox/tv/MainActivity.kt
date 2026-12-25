@@ -99,6 +99,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    viewModel.playingChannel.value != null -> viewModel.closePlayer()
+                    viewModel.selectedSeries.value != null -> viewModel.closeSeriesEpisodes()
+                    viewModel.searchQuery.value.isNotBlank() -> viewModel.updateSearch("")
+                    viewModel.selectedSection.value != AppSection.LIVE -> viewModel.selectSection(AppSection.LIVE)
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        })
         setContent {
             StreamBoxTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -528,6 +543,12 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
     }
     val cardBg = if (isFocused) Color(0xFF1A2E47) else MaterialTheme.colorScheme.surfaceVariant
 
+    val isPoster = channel.contentType == "MOVIE" || channel.contentType == "SERIES"
+    val yearBadge = remember(channel.year, channel.name) {
+        Regex("(20\\d{2}|19\\d{2})").find(channel.year)?.value
+            ?: Regex("\\b(20\\d{2}|19\\d{2})\\b").find(channel.name)?.value
+    }
+
     Column(
         modifier = Modifier
             .graphicsLayer {
@@ -543,12 +564,12 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
                 shape = RoundedCornerShape(16.dp)
             )
             .clickable { onClick() }
-            .padding(12.dp)
+            .padding(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(92.dp)
+                .height(if (isPoster) 210.dp else 92.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF0B0D14)),
             contentAlignment = Alignment.Center
@@ -557,11 +578,23 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
                 AsyncImage(
                     model = channel.logoUrl,
                     contentDescription = channel.name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().padding(6.dp)
+                    contentScale = if (isPoster) ContentScale.Crop else ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().let { if (isPoster) it else it.padding(6.dp) }
                 )
             } else {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            if (isPoster && yearBadge != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xCC07111E))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(yearBadge, color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                }
             }
             if (channel.isFavorite) {
                 Icon(
@@ -576,7 +609,7 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
                     Icons.Default.Lock,
                     contentDescription = "Adulto",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).size(18.dp)
+                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).size(18.dp)
                 )
             }
         }
@@ -588,13 +621,26 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
-            text = channel.category,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isPoster && channel.rating.isNotBlank()) {
+                Text(
+                    text = "★ ${channel.rating}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFFFDF00),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                text = channel.category,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
