@@ -37,7 +37,7 @@ interface ProfileDao {
 
 @Dao
 interface ChannelDao {
-    @Query("SELECT * FROM channels WHERE profileId = :profileId AND contentType = :type ORDER BY id DESC LIMIT 200")
+    @Query("SELECT * FROM channels WHERE profileId = :profileId AND contentType = :type ORDER BY isAdult ASC, id DESC LIMIT 200")
     fun observeByType(profileId: Long, type: String): Flow<List<ChannelEntity>>
 
     @Query("SELECT * FROM channels WHERE profileId = :profileId AND isFavorite = 1 ORDER BY name ASC")
