@@ -11,6 +11,7 @@ import com.streambox.tv.data.local.ProfileEntity
 import com.streambox.tv.data.local.ProfileType
 import com.streambox.tv.data.remote.RemoteAppConfig
 import com.streambox.tv.data.remote.RemoteConfigManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -113,7 +115,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 filtered.sortedBy { ch -> if (chIsAdult(ch)) 1 else 0 }
             }
-        }
+        }.flowOn(Dispatchers.Default)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val categories: StateFlow<List<String>> = combine(
@@ -135,8 +137,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     .thenBy { it.lowercase() }
             )
             listOf("Todas") + sorted
-        }
+        }.flowOn(Dispatchers.Default)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, listOf("Todas"))
+
+    private val yearRegex = Regex("(20\\d{2}|19\\d{2})")
 
     private fun chIsAdult(ch: ChannelEntity): Boolean =
         ch.isAdult || isAdultCategory(ch.category)
@@ -148,9 +152,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun extractYear(ch: ChannelEntity): Int {
-        val fromYear = Regex("(20\\d{2}|19\\d{2})").find(ch.year)?.value?.toIntOrNull()
+        val fromYear = yearRegex.find(ch.year)?.value?.toIntOrNull()
         if (fromYear != null) return fromYear
-        val fromName = Regex("\\b(20\\d{2}|19\\d{2})\\b").find(ch.name)?.value?.toIntOrNull()
+        val fromName = yearRegex.find(ch.name)?.value?.toIntOrNull()
         return fromName ?: 0
     }
 

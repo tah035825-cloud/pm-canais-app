@@ -219,7 +219,7 @@ fun StreamBoxRoot(vm: MainViewModel) {
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(id = R.mipmap.ic_launcher),
+                        painter = painterResource(id = R.drawable.pato_logo),
                         contentDescription = "Patoense TV",
                         modifier = Modifier.fillMaxSize().clip(CircleShape)
                     )
