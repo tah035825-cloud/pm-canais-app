@@ -13,10 +13,19 @@ android {
         applicationId = "com.streambox.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.7.5"
+        versionCode = 16
+        versionName = "1.7.6"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("patoense.jks")
+            storePassword = "patoense123"
+            keyAlias = "patoense"
+            keyPassword = "patoense123"
         }
     }
 
@@ -28,9 +37,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
