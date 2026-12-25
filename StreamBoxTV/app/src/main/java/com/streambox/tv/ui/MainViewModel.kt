@@ -89,10 +89,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }.flatMapLatest { (profile, section, catQuery) ->
         if (profile == null) return@flatMapLatest flowOf(emptyList())
         val (category, query) = catQuery
+        val hasCat = !category.isNullOrBlank() && category != "Todas"
         val flow = when (section) {
-            AppSection.LIVE -> repo.observeChannels(profile.id, ContentType.LIVE)
-            AppSection.MOVIES -> repo.observeChannels(profile.id, ContentType.MOVIE)
-            AppSection.SERIES -> repo.observeChannels(profile.id, ContentType.SERIES)
+            AppSection.LIVE -> if (hasCat) repo.observeByCategory(profile.id, ContentType.LIVE, category!!) else repo.observeChannels(profile.id, ContentType.LIVE)
+            AppSection.MOVIES -> if (hasCat) repo.observeByCategory(profile.id, ContentType.MOVIE, category!!) else repo.observeChannels(profile.id, ContentType.MOVIE)
+            AppSection.SERIES -> if (hasCat) repo.observeByCategory(profile.id, ContentType.SERIES, category!!) else repo.observeChannels(profile.id, ContentType.SERIES)
             AppSection.RECENT -> repo.observeRecent(profile.id)
             AppSection.FAVORITES -> repo.observeFavorites(profile.id)
             else -> flowOf(emptyList())

@@ -528,10 +528,6 @@ fun CatalogScreen(
 @Composable
 fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
     var isFocused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.06f else 1f,
-        label = "card_focus_scale"
-    )
     val focusBrush = if (isFocused) {
         Brush.linearGradient(
             colors = listOf(Color(0xFF009C3B), Color(0xFFFFDF00), Color(0xFF0077FF))
@@ -551,10 +547,6 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
 
     Column(
         modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .onFocusChanged { isFocused = it.isFocused }
             .clip(RoundedCornerShape(16.dp))
             .background(cardBg)
@@ -575,8 +567,16 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             if (channel.logoUrl.isNotBlank()) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val imgReq = remember(channel.logoUrl, isPoster) {
+                    coil.request.ImageRequest.Builder(context)
+                        .data(channel.logoUrl)
+                        .size(if (isPoster) 260 else 220, if (isPoster) 360 else 140)
+                        .crossfade(false)
+                        .build()
+                }
                 AsyncImage(
-                    model = channel.logoUrl,
+                    model = imgReq,
                     contentDescription = channel.name,
                     contentScale = if (isPoster) ContentScale.Crop else ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().let { if (isPoster) it else it.padding(6.dp) }

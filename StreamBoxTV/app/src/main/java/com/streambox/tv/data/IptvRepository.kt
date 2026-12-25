@@ -20,6 +20,9 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
     fun observeChannels(profileId: Long, type: ContentType) =
         db.channelDao().observeByType(profileId, type.name)
 
+    fun observeByCategory(profileId: Long, type: ContentType, category: String) =
+        db.channelDao().observeByCategory(profileId, type.name, category)
+
     fun observeFavorites(profileId: Long) =
         db.channelDao().observeFavorites(profileId)
 

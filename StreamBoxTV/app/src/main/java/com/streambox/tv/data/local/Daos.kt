@@ -55,7 +55,7 @@ interface ChannelDao {
     @Query("SELECT DISTINCT category FROM channels WHERE profileId = :profileId AND contentType = :type ORDER BY category ASC")
     fun observeCategories(profileId: Long, type: String): Flow<List<String>>
 
-    @Query("SELECT * FROM channels WHERE profileId = :profileId AND contentType = :type AND category = :category ORDER BY name ASC")
+    @Query("SELECT * FROM channels WHERE profileId = :profileId AND contentType = :type AND category = :category ORDER BY id DESC LIMIT 120")
     fun observeByCategory(profileId: Long, type: String, category: String): Flow<List<ChannelEntity>>
 
     @Query("SELECT * FROM channels WHERE profileId = :profileId AND (name LIKE '%' || :query || '%' OR category LIKE '%' || :query || '%') LIMIT 100")

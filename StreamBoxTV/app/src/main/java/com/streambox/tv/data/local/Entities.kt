@@ -1,6 +1,7 @@
 package com.streambox.tv.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 enum class ProfileType {
@@ -28,7 +29,10 @@ data class ProfileEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "channels")
+@Entity(
+    tableName = "channels",
+    indices = [Index(value = ["profileId", "contentType", "category"])]
+)
 data class ChannelEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val profileId: Long,
