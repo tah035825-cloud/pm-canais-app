@@ -122,6 +122,22 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) {
+                when {
+                    viewModel.playingChannel.value != null -> viewModel.closePlayer()
+                    viewModel.selectedSeries.value != null -> viewModel.closeSeriesEpisodes()
+                    viewModel.searchQuery.value.isNotBlank() -> viewModel.updateSearch("")
+                    viewModel.selectedSection.value != AppSection.LIVE -> viewModel.selectSection(AppSection.LIVE)
+                    else -> return super.dispatchKeyEvent(event)
+                }
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 }
 
 @Composable
@@ -150,9 +166,15 @@ fun StreamBoxRoot(vm: MainViewModel) {
         vm.checkForUpdates(silent = true)
     }
 
+    var initialRedirectDone by remember { mutableStateOf(false) }
     LaunchedEffect(profiles) {
-        if (profiles.isEmpty() && section == AppSection.LIVE) {
-            vm.selectSection(AppSection.PROFILES)
+        if (!initialRedirectDone) {
+            if (profiles.isEmpty()) {
+                vm.selectSection(AppSection.PROFILES)
+            } else {
+                if (section == AppSection.PROFILES) vm.selectSection(AppSection.LIVE)
+                initialRedirectDone = true
+            }
         }
     }
 

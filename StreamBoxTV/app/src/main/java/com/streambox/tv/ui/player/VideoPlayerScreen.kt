@@ -85,11 +85,22 @@ fun VideoPlayerScreen(
         PlayerFactory.create(context, bufferMode)
     }
 
+    var hasSeekedToSavedPos by remember(channel.streamUrl) { mutableStateOf(false) }
+
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isBuffering = playbackState == Player.STATE_BUFFERING
-                if (exoPlayer.duration > 0) durationMs = exoPlayer.duration
+                if (playbackState == Player.STATE_READY) {
+                    if (exoPlayer.duration > 0) durationMs = exoPlayer.duration
+                    if (!hasSeekedToSavedPos && isVod && channel.lastPositionMs > 5000L) {
+                        hasSeekedToSavedPos = true
+                        val dur = exoPlayer.duration
+                        if (dur <= 0 || channel.lastPositionMs < dur - 10_000L) {
+                            exoPlayer.seekTo(channel.lastPositionMs)
+                        }
+                    }
+                }
             }
 
             override fun onIsPlayingChanged(playing: Boolean) {
@@ -124,7 +135,7 @@ fun VideoPlayerScreen(
 
     BackHandler(enabled = true) {
         val pos = exoPlayer.currentPosition
-        if (channel.contentType != "LIVE" && pos > 5000L) {
+        if (isVod && pos > 5000L) {
             onSavePosition(pos)
         }
         onBack()
@@ -134,11 +145,9 @@ fun VideoPlayerScreen(
         errorMessage = null
         isBuffering = true
         showOverlay = true
+        hasSeekedToSavedPos = false
         exoPlayer.setMediaSource(PlayerFactory.buildMediaSource(channel.streamUrl))
         exoPlayer.prepare()
-        if (channel.contentType != "LIVE" && channel.lastPositionMs > 5000L) {
-            exoPlayer.seekTo(channel.lastPositionMs)
-        }
         exoPlayer.playWhenReady = true
     }
 
