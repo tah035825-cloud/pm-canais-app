@@ -12,6 +12,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -22,20 +23,22 @@ import com.streambox.tv.data.remote.NetworkClient
 object PlayerFactory {
     private val dataSourceFactory by lazy {
         OkHttpDataSource.Factory(NetworkClient.okHttpClient)
-            .setUserAgent("PMCanais/1.1 (Android TV)")
+            .setUserAgent("PatoenseTV/1.8 (Android TV)")
+            .setDefaultRequestProperties(mapOf("Accept-Encoding" to "identity"))
     }
 
-    fun create(context: Context, bufferMode: String = "NORMAL"): ExoPlayer {
+    fun create(context: Context, bufferMode: String = "NORMAL", lowMemoryMode: Boolean = false): ExoPlayer {
         // Buffers ajustados para abertura mais rápida e menos travamentos em IPTV/HLS
-        val (minBuffer, maxBuffer, playBuffer, rebuffer) = when (bufferMode) {
-            "LOW_LATENCY" -> intArrayOf(2_000, 12_000, 800, 1_500)
-            "STABLE" -> intArrayOf(18_000, 65_000, 2_500, 5_000)
-            else -> intArrayOf(6_000, 35_000, 1_200, 2_500)
+        val (minBuffer, maxBuffer, playBuffer, rebuffer) = when {
+            lowMemoryMode -> intArrayOf(4_000, 15_000, 1_000, 2_000)
+            bufferMode == "LOW_LATENCY" -> intArrayOf(2_000, 12_000, 800, 1_500)
+            bufferMode == "STABLE" -> intArrayOf(18_000, 65_000, 2_500, 5_000)
+            else -> intArrayOf(8_000, 45_000, 1_200, 2_500)
         }
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(minBuffer, maxBuffer, playBuffer, rebuffer)
-            .setBackBuffer(10_000, true)
+            .setBackBuffer(if (lowMemoryMode) 10_000 else 30_000, true)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
@@ -56,6 +59,7 @@ object PlayerFactory {
             .setTrackSelector(trackSelector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setLoadControl(loadControl)
+            .setSeekParameters(SeekParameters.PREVIOUS_SYNC)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

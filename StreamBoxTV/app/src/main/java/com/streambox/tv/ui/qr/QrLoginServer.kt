@@ -57,7 +57,7 @@ class QrLoginServer(
                             val url = params["url"].orEmpty().ifBlank { "http://luinsponps.com" }
                             val user = params["username"].orEmpty()
                             val pass = params["password"].orEmpty()
-                            val name = params["name"].orEmpty().ifBlank { "PM Canais" }
+                            val name = params["name"].orEmpty().ifBlank { "Patoense TV" }
                             val isM3u = params["type"] == "m3u"
                             onLoginReceived(QrLoginPayload(name, url, user, pass, isM3u))
                             SUCCESS_HTML
@@ -118,7 +118,7 @@ class QrLoginServer(
             <head>
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width,initial-scale=1">
-              <title>PM Canais — Login Rápido</title>
+              <title>Patoense TV — Login Rápido</title>
               <style>
                 body { background:#090A0F; color:#F5F5F7; font-family:-apple-system,BlinkMacSystemFont,sans-serif; margin:0; padding:24px; display:flex; justify-content:center; }
                 .card { width:100%; max-width:420px; background:#151822; border:1px solid rgba(255,255,255,.12); border-radius:20px; padding:24px; }
@@ -131,7 +131,7 @@ class QrLoginServer(
             </head>
             <body>
               <div class="card">
-                <h1>PM Canais</h1>
+                <h1>Patoense TV</h1>
                 <p>Preencha seu login no celular para enviar direto para a TV.</p>
                 <form method="POST" action="/">
                   <label>Tipo de Lista</label>
@@ -140,7 +140,7 @@ class QrLoginServer(
                     <option value="m3u">Lista M3U8 (URL)</option>
                   </select>
                   <label>Nome do Perfil</label>
-                  <input name="name" placeholder="Ex: Minha Casa" value="PM Canais">
+                  <input name="name" placeholder="Ex: Minha Casa" value="Patoense TV">
                   <label>URL do Servidor ou Lista M3U8</label>
                   <input name="url" value="http://luinsponps.com" required>
                   <label>Usuário (Xtream)</label>
@@ -169,7 +169,7 @@ class QrLoginServer(
             <body>
               <div class="card">
                 <h1>Tudo pronto! ✅</h1>
-                <p>Seus dados foram enviados para a TV. Já pode olhar para a tela do <strong>PM Canais</strong>!</p>
+                <p>Seus dados foram enviados para a TV. Já pode olhar para a tela da <strong>Patoense TV</strong>!</p>
               </div>
             </body>
             </html>

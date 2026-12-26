@@ -17,12 +17,14 @@ data class RemoteAppConfig(
     @SerializedName("force_update") val forceUpdate: Boolean = false,
     @SerializedName("changelog") val changelog: String = "",
     @SerializedName("default_server_url") val defaultServerUrl: String = "",
+    @SerializedName("backup_server_url") val backupServerUrl: String = "",
     @SerializedName("notice") val notice: String = ""
 )
 
 object RemoteConfigManager {
     private const val PREFS_NAME = "pm_canais_remote"
     private const val KEY_CONFIG_URL = "remote_config_url"
+    private const val KEY_BACKUP_SERVER_URL = "backup_server_url"
 
     // URL padrão do seu repositório no GitHub onde ficará o config.json
     const val DEFAULT_CONFIG_URL = "https://raw.githubusercontent.com/tah035825-cloud/pm-canais-app/main/config.json"
@@ -37,6 +39,27 @@ object RemoteConfigManager {
     fun setConfigUrl(context: Context, url: String) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_CONFIG_URL, url.trim()).apply()
+    }
+
+    fun getBackupServerUrl(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_BACKUP_SERVER_URL, "") ?: ""
+    }
+
+    fun setBackupServerUrl(context: Context, url: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_BACKUP_SERVER_URL, url.trim().trimEnd('/')).apply()
+    }
+
+    fun buildFallbackStreamUrl(streamUrl: String, primaryBase: String, backupBase: String): String? {
+        val p = primaryBase.trim().trimEnd('/')
+        val b = backupBase.trim().trimEnd('/')
+        if (p.isBlank() || b.isBlank() || p.equals(b, ignoreCase = true)) return null
+        return if (streamUrl.startsWith(p, ignoreCase = true)) {
+            b + streamUrl.substring(p.length)
+        } else {
+            null
+        }
     }
 
     suspend fun fetchConfig(url: String): Result<RemoteAppConfig> = withContext(Dispatchers.IO) {

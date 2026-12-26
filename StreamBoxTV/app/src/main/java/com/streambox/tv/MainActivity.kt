@@ -1,15 +1,22 @@
 package com.streambox.tv
 
+import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,16 +50,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tv
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -62,6 +72,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -90,9 +101,12 @@ import com.streambox.tv.data.local.ChannelEntity
 import com.streambox.tv.data.local.ProfileEntity
 import com.streambox.tv.data.local.ProfileType
 import com.streambox.tv.ui.AppSection
+import com.streambox.tv.ui.DiagnosticResult
 import com.streambox.tv.ui.MainViewModel
+import com.streambox.tv.ui.SortMode
 import com.streambox.tv.ui.player.VideoPlayerScreen
 import com.streambox.tv.ui.theme.StreamBoxTheme
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -125,7 +139,7 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
-            if (event.action == android.view.KeyEvent.ACTION_UP) {
+            if (event.action == android.view.KeyEvent.ACTION_UP && !event.isCanceled) {
                 when {
                     viewModel.playingChannel.value != null -> viewModel.closePlayer()
                     viewModel.selectedSeries.value != null -> viewModel.closeSeriesEpisodes()
@@ -161,9 +175,25 @@ fun StreamBoxRoot(vm: MainViewModel) {
     val selectedSeries by vm.selectedSeries.collectAsState()
     val seriesEpisodes by vm.seriesEpisodes.collectAsState()
     val isLoadingEpisodes by vm.isLoadingEpisodes.collectAsState()
+    val sortMode by vm.sortMode.collectAsState()
+    val lowMemoryMode by vm.lowMemoryMode.collectAsState()
+    val hasPreviousChannel by vm.hasPreviousChannel.collectAsState()
+    val diagnosticResult by vm.diagnosticResult.collectAsState()
+    val isRunningDiagnostics by vm.isRunningDiagnostics.collectAsState()
+    val backupServerUrl by vm.backupServerUrl.collectAsState()
 
     LaunchedEffect(Unit) {
         vm.checkForUpdates(silent = true)
+    }
+
+    // Sincronização automática silenciosa a cada 6 horas
+    LaunchedEffect(activeProfile?.id) {
+        if (activeProfile != null) {
+            while (true) {
+                vm.checkAutoSyncIfNeeded()
+                delay(15L * 60L * 1000L)
+            }
+        }
     }
 
     var initialRedirectDone by remember { mutableStateOf(false) }
@@ -183,7 +213,11 @@ fun StreamBoxRoot(vm: MainViewModel) {
         vm.closePlayer()
     }
 
-    BackHandler(enabled = playing == null && (searchQuery.isNotBlank() || section != AppSection.LIVE)) {
+    BackHandler(enabled = playing == null && selectedSeries != null) {
+        vm.closeSeriesEpisodes()
+    }
+
+    BackHandler(enabled = playing == null && selectedSeries == null && (searchQuery.isNotBlank() || section != AppSection.LIVE)) {
         if (searchQuery.isNotBlank()) {
             vm.updateSearch("")
         } else {
@@ -191,16 +225,34 @@ fun StreamBoxRoot(vm: MainViewModel) {
         }
     }
 
-    if (playing != null) {
+    val currentPlaying = playing
+    if (currentPlaying != null) {
         VideoPlayerScreen(
-            channel = playing!!,
+            channel = currentPlaying,
             epgPrograms = epg,
             bufferMode = bufferMode,
+            lowMemoryMode = lowMemoryMode,
+            fallbackUrl = vm.getFallbackUrlFor(currentPlaying),
+            hasPreviousChannel = hasPreviousChannel,
             onBack = { vm.closePlayer() },
             onNextChannel = { vm.playAdjacentChannel(1) },
             onPrevChannel = { vm.playAdjacentChannel(-1) },
-            onToggleFavorite = { vm.toggleFavorite(playing!!) },
-            onSavePosition = { pos -> vm.savePlaybackPosition(playing!!.id, pos) }
+            onReturnToPrevious = { vm.returnToPreviousChannel() },
+            onJumpToChannelNumber = { vm.jumpToChannelNumber(it) },
+            onToggleFavorite = { vm.toggleFavorite(currentPlaying) },
+            onSavePosition = { id, pos -> vm.savePlaybackPosition(id, pos) }
+        )
+        return
+    }
+
+    val currentSeries = selectedSeries
+    if (currentSeries != null) {
+        SeriesDetailScreen(
+            series = currentSeries,
+            episodes = seriesEpisodes,
+            isLoading = isLoadingEpisodes,
+            onBack = { vm.closeSeriesEpisodes() },
+            onPlayEpisode = { vm.playEpisode(it) }
         )
         return
     }
@@ -372,23 +424,36 @@ fun StreamBoxRoot(vm: MainViewModel) {
                 AppSection.SETTINGS -> SettingsScreen(
                     parentalEnabled = parentalEnabled,
                     bufferMode = bufferMode,
+                    lowMemoryMode = lowMemoryMode,
                     configUrl = vm.getRemoteConfigUrl(),
+                    backupServerUrl = backupServerUrl,
                     isCheckingUpdate = isCheckingUpdate,
+                    diagnosticResult = diagnosticResult,
+                    isRunningDiagnostics = isRunningDiagnostics,
                     onToggleParental = { vm.setParentalEnabled(it) },
                     onSavePin = { vm.setParentalPin(it) },
                     onSelectBuffer = { vm.setBufferMode(it) },
+                    onToggleLowMemory = { vm.setLowMemoryMode(it) },
                     onSaveConfigUrl = { vm.saveRemoteConfigUrl(it) },
+                    onSaveBackupUrl = { vm.saveBackupServerUrl(it) },
+                    onClearCache = { vm.clearCacheAndResetPlayer() },
+                    onRunDiagnostics = { vm.runDiagnostics() },
                     onCheckUpdate = { vm.checkForUpdates(silent = false) }
                 )
                 else -> CatalogScreen(
                     title = section.label,
+                    section = section,
                     categories = categories,
-                    selectedCategory = selectedCategory ?: "Todas",
+                    selectedCategory = selectedCategory ?: if (section == AppSection.FAVORITES) "Todos" else "Todas",
                     searchQuery = searchQuery,
+                    sortMode = sortMode,
+                    lowMemoryMode = lowMemoryMode,
                     channels = channels,
                     isSyncing = isSyncing,
                     onSelectCategory = { vm.selectCategory(it) },
+                    onSelectSortMode = { vm.selectSortMode(it) },
                     onSearchChange = { vm.updateSearch(it) },
+                    onVoiceUnavailable = { vm.showMessage("Busca por voz não disponível neste aparelho.") },
                     onClickChannel = { vm.openChannel(it) },
                     onRefreshList = { vm.refreshActiveProfile(silent = false) }
                 )
@@ -403,19 +468,8 @@ fun StreamBoxRoot(vm: MainViewModel) {
         )
     }
 
-    if (selectedSeries != null) {
-        SeriesDetailScreen(
-            series = selectedSeries!!,
-            episodes = seriesEpisodes,
-            isLoading = isLoadingEpisodes,
-            onBack = { vm.closeSeriesEpisodes() },
-            onPlayEpisode = { vm.playEpisode(it) }
-        )
-        return
-    }
-
-    if (availableUpdate != null) {
-        val upd = availableUpdate!!
+    val upd = availableUpdate
+    if (upd != null) {
         AlertDialog(
             onDismissRequest = { vm.dismissUpdateDialog() },
             title = { Text("Atualização disponível (v${upd.latestVersionName})") },
@@ -424,7 +478,7 @@ fun StreamBoxRoot(vm: MainViewModel) {
                     if (upd.changelog.isNotBlank()) {
                         Text(upd.changelog)
                     } else {
-                        Text("Uma nova versão do PM Canais está disponível no servidor.")
+                        Text("Uma nova versão do Patoense TV está disponível no servidor.")
                     }
                     if (upd.forceUpdate) {
                         Text(
@@ -451,19 +505,37 @@ fun StreamBoxRoot(vm: MainViewModel) {
     }
 }
 
+private val CARD_YEAR_REGEX = Regex("(20\\d{2}|19\\d{2})")
+private val CARD_YEAR_WORD_REGEX = Regex("\\b(20\\d{2}|19\\d{2})\\b")
+
 @Composable
 fun CatalogScreen(
     title: String,
+    section: AppSection = AppSection.LIVE,
     categories: List<String>,
     selectedCategory: String,
     searchQuery: String,
+    sortMode: SortMode = SortMode.RECENT,
+    lowMemoryMode: Boolean = false,
     channels: List<ChannelEntity>,
     isSyncing: Boolean = false,
     onSelectCategory: (String) -> Unit,
+    onSelectSortMode: (SortMode) -> Unit = {},
     onSearchChange: (String) -> Unit,
+    onVoiceUnavailable: () -> Unit = {},
     onClickChannel: (ChannelEntity) -> Unit,
     onRefreshList: () -> Unit = {}
 ) {
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            val spoken = matches?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) onSearchChange(spoken)
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -471,7 +543,7 @@ fun CatalogScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${title.uppercase()} • CANAIS",
+                text = if (section == AppSection.LIVE) "AO VIVO • CANAIS" else title.uppercase(),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
@@ -487,37 +559,70 @@ fun CatalogScreen(
                     onValueChange = onSearchChange,
                     placeholder = { Text("Buscar canal ou filme...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Fale o nome do canal, filme ou série")
+                            }
+                            runCatching { voiceLauncher.launch(intent) }
+                                .onFailure { onVoiceUnavailable() }
+                        }) {
+                            Icon(Icons.Default.Mic, contentDescription = "Busca por voz", tint = Color(0xFFFFDF00))
+                        }
+                    },
                     singleLine = true,
-                    modifier = Modifier.width(240.dp)
+                    modifier = Modifier.width(260.dp)
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            items(categories) { cat ->
-                val selected = cat == selectedCategory
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onSelectCategory(cat) }
-                        .padding(vertical = 4.dp, horizontal = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = cat,
-                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1
-                    )
-                    if (selected) {
-                        Spacer(Modifier.height(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(28.dp)
-                                .height(2.dp)
-                                .background(Color(0xFF009C3B), RoundedCornerShape(2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LazyRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                items(categories) { cat ->
+                    val selected = cat == selectedCategory
+                    Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSelectCategory(cat) }
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = cat,
+                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1
+                        )
+                        if (selected) {
+                            Spacer(Modifier.height(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(28.dp)
+                                    .height(2.dp)
+                                    .background(Color(0xFF009C3B), RoundedCornerShape(2.dp))
+                            )
+                        }
+                    }
+                }
+            }
+            if (section != AppSection.RECENT) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SortMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = sortMode == mode,
+                            onClick = { onSelectSortMode(mode) },
+                            label = { Text(mode.label, style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
@@ -540,7 +645,7 @@ fun CatalogScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(channels, key = { it.id }) { ch ->
-                    ChannelCard(ch, onClick = { onClickChannel(ch) })
+                    ChannelCard(ch, lowMemoryMode = lowMemoryMode, onClick = { onClickChannel(ch) })
                 }
             }
         }
@@ -548,7 +653,11 @@ fun CatalogScreen(
 }
 
 @Composable
-fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
+fun ChannelCard(
+    channel: ChannelEntity,
+    lowMemoryMode: Boolean = false,
+    onClick: () -> Unit
+) {
     var isFocused by remember { mutableStateOf(false) }
     val focusBrush = if (isFocused) {
         Brush.linearGradient(
@@ -563,8 +672,8 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
 
     val isPoster = channel.contentType == "MOVIE" || channel.contentType == "SERIES"
     val yearBadge = remember(channel.year, channel.name) {
-        Regex("(20\\d{2}|19\\d{2})").find(channel.year)?.value
-            ?: Regex("\\b(20\\d{2}|19\\d{2})\\b").find(channel.name)?.value
+        CARD_YEAR_REGEX.find(channel.year)?.value
+            ?: CARD_YEAR_WORD_REGEX.find(channel.name)?.value
     }
 
     Column(
@@ -588,7 +697,14 @@ fun ChannelCard(channel: ChannelEntity, onClick: () -> Unit) {
                 .background(Color(0xFF0B0D14)),
             contentAlignment = Alignment.Center
         ) {
-            if (channel.logoUrl.isNotBlank()) {
+            if (lowMemoryMode) {
+                Icon(
+                    imageVector = if (channel.contentType == "MOVIE") Icons.Default.Movie else Icons.Default.Tv,
+                    contentDescription = channel.name,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(36.dp)
+                )
+            } else if (channel.logoUrl.isNotBlank()) {
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val imgReq = remember(channel.logoUrl, isPoster) {
                     coil.request.ImageRequest.Builder(context)
@@ -832,18 +948,33 @@ fun ProfilesScreen(
 fun SettingsScreen(
     parentalEnabled: Boolean,
     bufferMode: String,
+    lowMemoryMode: Boolean = false,
     configUrl: String,
+    backupServerUrl: String = "",
     isCheckingUpdate: Boolean,
+    diagnosticResult: DiagnosticResult? = null,
+    isRunningDiagnostics: Boolean = false,
     onToggleParental: (Boolean) -> Unit,
     onSavePin: (String) -> Unit,
     onSelectBuffer: (String) -> Unit,
+    onToggleLowMemory: (Boolean) -> Unit = {},
     onSaveConfigUrl: (String) -> Unit,
+    onSaveBackupUrl: (String) -> Unit = {},
+    onClearCache: () -> Unit = {},
+    onRunDiagnostics: () -> Unit = {},
     onCheckUpdate: () -> Unit
 ) {
     var newPin by remember { mutableStateOf("") }
-    var urlInput by remember { mutableStateOf(configUrl) }
+    var urlInput by remember(configUrl) { mutableStateOf(configUrl) }
+    var backupUrlInput by remember(backupServerUrl) { mutableStateOf(backupServerUrl) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth(0.75f)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxWidth(0.82f)
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 28.dp)
+    ) {
         Text("Configurações", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
         Row(
@@ -854,7 +985,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text("Controle Parental (+18)", fontWeight = FontWeight.Bold)
                 Text("Exige PIN de 4 dígitos para abrir conteúdo adulto (padrão: 0000)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -884,6 +1015,95 @@ fun SettingsScreen(
                 ).forEach { (key, label) ->
                     FilterChip(selected = bufferMode == key, onClick = { onSelectBuffer(key) }, label = { Text(label) })
                 }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Economia de Memória (TVs fracas)", fontWeight = FontWeight.Bold)
+                Text("Desativa capas e reduz o buffer do player para rodar mais leve em TV Box e TVs antigas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = lowMemoryMode, onCheckedChange = onToggleLowMemory)
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Servidor Reserva (DNS Secundário)", fontWeight = FontWeight.Bold)
+            Text(
+                "Opcional: usado automaticamente se o servidor principal cair ou falhar na conexão.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = backupUrlInput,
+                onValueChange = { backupUrlInput = it },
+                label = { Text("Ex: http://dns-reserva.com") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedButton(onClick = { onSaveBackupUrl(backupUrlInput) }) {
+                Text("Salvar DNS reserva")
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Manutenção", fontWeight = FontWeight.Bold)
+            Text(
+                "Sincronização automática ativa: sua lista atualiza sozinha a cada 6 horas.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onClearCache) {
+                    Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Limpar cache / Reiniciar player")
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Diagnóstico de Conexão", fontWeight = FontWeight.Bold)
+                    Text("Mostra versão, rede (Wi-Fi/cabo), ping do servidor e velocidade.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Button(onClick = onRunDiagnostics, enabled = !isRunningDiagnostics) {
+                    if (isRunningDiagnostics) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Testando...")
+                    } else {
+                        Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Testar Conexão")
+                    }
+                }
+            }
+            if (diagnosticResult != null) {
+                val pingLabel = diagnosticResult.pingMs?.let { "${it} ms" } ?: "—"
+                val speedLabel = diagnosticResult.downloadMbps?.let { String.format(Locale.US, "%.2f Mbps", it) } ?: "—"
+                Text("Versão: ${diagnosticResult.appVersion}", style = MaterialTheme.typography.bodySmall)
+                Text("Rede: ${diagnosticResult.networkType}", style = MaterialTheme.typography.bodySmall)
+                Text("Servidor: ${diagnosticResult.serverUrl}", style = MaterialTheme.typography.bodySmall)
+                Text("Ping: $pingLabel  •  Velocidade: $speedLabel", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFFFDF00))
+                Text("Status: ${diagnosticResult.statusText}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
             }
         }
 

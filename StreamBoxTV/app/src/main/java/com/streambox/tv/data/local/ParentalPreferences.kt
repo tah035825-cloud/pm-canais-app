@@ -25,9 +25,32 @@ class ParentalPreferences(context: Context) {
         prefs.edit().putString(KEY_BUFFER_MODE, mode).apply()
     }
 
+    fun isLowMemoryMode(): Boolean = prefs.getBoolean(KEY_LOW_MEMORY, false)
+
+    fun setLowMemoryMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_LOW_MEMORY, enabled).apply()
+    }
+
+    fun getSortMode(): String = prefs.getString(KEY_SORT_MODE, "RECENT") ?: "RECENT"
+
+    fun setSortMode(mode: String) {
+        prefs.edit().putString(KEY_SORT_MODE, mode).apply()
+    }
+
+    fun getLastSyncTime(profileId: Long): Long =
+        prefs.getLong("${KEY_LAST_SYNC_PREFIX}$profileId", 0L)
+
+    fun setLastSyncTime(profileId: Long, timestampMs: Long) {
+        prefs.edit().putLong("${KEY_LAST_SYNC_PREFIX}$profileId", timestampMs).apply()
+    }
+
     companion object {
         private const val KEY_ENABLED = "parental_enabled"
         private const val KEY_PIN = "parental_pin"
         private const val KEY_BUFFER_MODE = "player_buffer_mode"
+        private const val KEY_LOW_MEMORY = "low_memory_mode"
+        private const val KEY_SORT_MODE = "catalog_sort_mode"
+        private const val KEY_LAST_SYNC_PREFIX = "last_sync_at_"
+        const val AUTO_SYNC_INTERVAL_MS = 6L * 60L * 60L * 1000L // 6 horas
     }
 }

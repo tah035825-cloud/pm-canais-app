@@ -108,7 +108,7 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
 
             val savedProfile = profile.copy(id = id, isActive = true)
             val count = when (ProfileType.valueOf(savedProfile.type)) {
-                ProfileType.XTREAM_CODES -> syncXtream(savedProfile)
+                ProfileType.XTREAM_CODES -> syncXtreamWithFallback(savedProfile)
                 ProfileType.M3U_URL -> syncM3uUrl(savedProfile)
                 ProfileType.M3U_FILE -> syncM3uFile(savedProfile)
             }
@@ -122,8 +122,21 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
         }
     }
 
-    private suspend fun syncXtream(profile: ProfileEntity): Int {
-        val base = profile.serverUrl.trim().trimEnd('/')
+    private suspend fun syncXtreamWithFallback(profile: ProfileEntity): Int {
+        return try {
+            syncXtream(profile, profile.serverUrl)
+        } catch (primaryErr: Exception) {
+            val backup = com.streambox.tv.data.remote.RemoteConfigManager.getBackupServerUrl(context)
+            if (backup.isNotBlank() && !backup.equals(profile.serverUrl.trim().trimEnd('/'), ignoreCase = true)) {
+                syncXtream(profile, backup)
+            } else {
+                throw primaryErr
+            }
+        }
+    }
+
+    private suspend fun syncXtream(profile: ProfileEntity, serverUrl: String): Int {
+        val base = serverUrl.trim().trimEnd('/')
         val api = NetworkClient.createXtreamService("$base/")
         api.authenticate(profile.username, profile.password)
 
