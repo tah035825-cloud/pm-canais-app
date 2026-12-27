@@ -116,6 +116,8 @@ fun VideoPlayerScreen(
 
     val rootFocus = remember { FocusRequester() }
     val primaryOverlayFocus = remember { FocusRequester() }
+    val timelineFocus = remember { FocusRequester() }
+    var timelineFocused by remember { mutableStateOf(false) }
 
     val resizeModes = remember {
         listOf(
@@ -142,6 +144,13 @@ fun VideoPlayerScreen(
 
     var hasSeekedToSavedPos by remember(channel.streamUrl) { mutableStateOf(false) }
     var pendingResumeAfterRetryMs by remember(channel.streamUrl) { mutableStateOf<Long?>(null) }
+
+    fun progressiveSeekStep(repeatCount: Int, baseMs: Long = 15_000L): Long = when {
+        repeatCount <= 2 -> baseMs
+        repeatCount <= 6 -> 30_000L
+        repeatCount <= 12 -> 60_000L
+        else -> 120_000L
+    }
 
     fun requestSeek(deltaMs: Long, fromOverlayButton: Boolean = false) {
         if (!isVod) return
@@ -404,13 +413,13 @@ fun VideoPlayerScreen(
                     }
                     KeyEvent.KEYCODE_MEDIA_REWIND -> {
                         if (isVod) {
-                            requestSeek(-10_000L, fromOverlayButton = false)
+                            requestSeek(-progressiveSeekStep(event.nativeKeyEvent.repeatCount, 10_000L), fromOverlayButton = false)
                             return@onPreviewKeyEvent true
                         }
                     }
                     KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                         if (isVod) {
-                            requestSeek(10_000L, fromOverlayButton = false)
+                            requestSeek(progressiveSeekStep(event.nativeKeyEvent.repeatCount, 10_000L), fromOverlayButton = false)
                             return@onPreviewKeyEvent true
                         }
                     }
@@ -427,7 +436,7 @@ fun VideoPlayerScreen(
                 }
 
                 // QUANDO A BARRA DE BOTÕES ESTÁ ABERTA:
-                // Deixa ◄, ►, ▲, ▼ e OK/Enter passarem LIVRES para navegar e clicar nos botões!
+                // Deixa ◄, ►, ▲, ▼ e OK/Enter passarem LIVRES para navegar na linha do tempo e nos botões!
                 if (showOverlay) {
                     interactionBump++
                     return@onPreviewKeyEvent false
@@ -437,7 +446,7 @@ fun VideoPlayerScreen(
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_LEFT -> {
                         if (isVod) {
-                            requestSeek(-10_000L, fromOverlayButton = false)
+                            requestSeek(-progressiveSeekStep(event.nativeKeyEvent.repeatCount, 10_000L), fromOverlayButton = false)
                         } else {
                             showOverlay = true
                             interactionBump++
@@ -446,7 +455,7 @@ fun VideoPlayerScreen(
                     }
                     KeyEvent.KEYCODE_DPAD_RIGHT -> {
                         if (isVod) {
-                            requestSeek(10_000L, fromOverlayButton = false)
+                            requestSeek(progressiveSeekStep(event.nativeKeyEvent.repeatCount, 10_000L), fromOverlayButton = false)
                         } else {
                             showOverlay = true
                             interactionBump++
@@ -674,46 +683,106 @@ fun VideoPlayerScreen(
                         }
                     }
 
-                    // Linha 2: barra de progresso VOD (não captura foco do controle para não travar os botões)
+                    // Linha 2: barra de cronologia (linha do tempo) focável e rápida pelo controle remoto
                     if (isVod && durationMs > 0) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = formatTimeMs(currentPosMs),
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Slider(
-                                value = currentPosMs.toFloat().coerceIn(0f, durationMs.toFloat()),
-                                onValueChange = { newPos ->
-                                    val target = newPos.toLong()
-                                    currentPosMs = target
-                                    pendingSeekMs = target
-                                    seekBump++
-                                    interactionBump++
-                                },
-                                valueRange = 0f..durationMs.toFloat(),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color(0xFFFFDF00),
-                                    activeTrackColor = Color(0xFF009C3B),
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.25f)
-                                ),
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (timelineFocused) {
+                                Text(
+                                    text = "◄ ► Segure para avançar/voltar rápido na barra  •  OK confirmar  •  ▼ botões",
+                                    color = Color(0xFFFFDF00),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .focusProperties { canFocus = false }
-                            )
-                            Text(
-                                text = formatTimeMs(durationMs),
-                                color = Color.White,
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                                    .fillMaxWidth()
+                                    .focusRequester(timelineFocus)
+                                    .onFocusChanged { timelineFocused = it.isFocused }
+                                    .focusProperties { down = primaryOverlayFocus }
+                                    .onPreviewKeyEvent { event ->
+                                        if (event.nativeKeyEvent.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                                        when (event.nativeKeyEvent.keyCode) {
+                                            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                                                requestSeek(-progressiveSeekStep(event.nativeKeyEvent.repeatCount, 15_000L), fromOverlayButton = true)
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                                requestSeek(progressiveSeekStep(event.nativeKeyEvent.repeatCount, 15_000L), fromOverlayButton = true)
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                runCatching { primaryOverlayFocus.requestFocus() }
+                                                interactionBump++
+                                                true
+                                            }
+                                            KeyEvent.KEYCODE_DPAD_UP -> true
+                                            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                                                val target = pendingSeekMs
+                                                if (target != null) {
+                                                    pendingSeekMs = null
+                                                    isBuffering = true
+                                                    runCatching { exoPlayer.seekTo(target) }
+                                                }
+                                                runCatching { primaryOverlayFocus.requestFocus() }
+                                                interactionBump++
+                                                true
+                                            }
+                                            else -> false
+                                        }
+                                    }
+                                    .focusable()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (timelineFocused) Color(0xCC1A2E47) else Color.Transparent)
+                                    .border(
+                                        width = if (timelineFocused) 2.dp else 0.dp,
+                                        color = if (timelineFocused) Color(0xFFFFDF00) else Color.Transparent,
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .padding(horizontal = if (timelineFocused) 12.dp else 0.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = formatTimeMs(currentPosMs),
+                                    color = if (timelineFocused) Color(0xFFFFDF00) else Color.White,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = if (timelineFocused) FontWeight.Bold else FontWeight.Normal
+                                )
+                                Slider(
+                                    value = currentPosMs.toFloat().coerceIn(0f, durationMs.toFloat()),
+                                    onValueChange = { newPos ->
+                                        val target = newPos.toLong()
+                                        currentPosMs = target
+                                        pendingSeekMs = target
+                                        seekBump++
+                                        interactionBump++
+                                    },
+                                    valueRange = 0f..durationMs.toFloat(),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = Color(0xFFFFDF00),
+                                        activeTrackColor = if (timelineFocused) Color(0xFF00E676) else Color(0xFF009C3B),
+                                        inactiveTrackColor = Color.White.copy(alpha = 0.28f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .focusProperties { canFocus = false }
+                                )
+                                Text(
+                                    text = formatTimeMs(durationMs),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                     }
 
-                    // Linha 3: todos os botões navegáveis com ◄ / ► e clicáveis com OK
+                    // Linha 3: todos os botões navegáveis com ◄ / ►, clicáveis com OK, e ▲ sobe para a barra de cronologia
+                    val upToTimeline = if (isVod && durationMs > 0) {
+                        Modifier.focusProperties { up = timelineFocus }
+                    } else {
+                        Modifier
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -727,6 +796,7 @@ fun VideoPlayerScreen(
                                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Voltar",
                                 tint = Color.White,
+                                modifier = upToTimeline,
                                 onClick = onBack
                             )
                             if (isVod) {
@@ -734,13 +804,14 @@ fun VideoPlayerScreen(
                                     icon = Icons.Default.FastRewind,
                                     contentDescription = "Voltar 10s",
                                     tint = Color.White,
+                                    modifier = upToTimeline,
                                     onClick = { requestSeek(-10_000L, fromOverlayButton = true) }
                                 )
                                 PlayerFocusIconButton(
                                     icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = "Play/Pause",
                                     tint = Color(0xFFFFDF00),
-                                    modifier = Modifier.focusRequester(primaryOverlayFocus),
+                                    modifier = Modifier.focusRequester(primaryOverlayFocus).then(upToTimeline),
                                     onClick = {
                                         if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                                         interactionBump++
@@ -750,12 +821,14 @@ fun VideoPlayerScreen(
                                     icon = Icons.Default.FastForward,
                                     contentDescription = "Avançar 10s",
                                     tint = Color.White,
+                                    modifier = upToTimeline,
                                     onClick = { requestSeek(10_000L, fromOverlayButton = true) }
                                 )
                             } else if (hasPreviousChannel) {
                                 PlayerFocusPillButton(
                                     text = "Anterior",
                                     textColor = Color(0xFFFFDF00),
+                                    modifier = upToTimeline,
                                     onClick = onReturnToPrevious
                                 )
                             }
@@ -767,7 +840,7 @@ fun VideoPlayerScreen(
                         ) {
                             PlayerFocusPillButton(
                                 text = "Tela: ${resizeModes[resizeModeIndex].second}",
-                                modifier = if (!isVod) Modifier.focusRequester(primaryOverlayFocus) else Modifier,
+                                modifier = (if (!isVod) Modifier.focusRequester(primaryOverlayFocus) else Modifier).then(upToTimeline),
                                 onClick = {
                                     resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
                                     interactionBump++
@@ -775,6 +848,7 @@ fun VideoPlayerScreen(
                             )
                             PlayerFocusPillButton(
                                 text = "Áudio",
+                                modifier = upToTimeline,
                                 onClick = {
                                     val audioGroups = exoPlayer.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
                                     if (audioGroups.size > 1) {
@@ -790,6 +864,7 @@ fun VideoPlayerScreen(
                             )
                             PlayerFocusPillButton(
                                 text = "Legenda",
+                                modifier = upToTimeline,
                                 onClick = {
                                     val textDisabled = exoPlayer.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
                                     exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
@@ -803,6 +878,7 @@ fun VideoPlayerScreen(
                                 icon = if (channel.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Favorito",
                                 tint = if (channel.isFavorite) Color(0xFFFF4D6D) else Color.White,
+                                modifier = upToTimeline,
                                 onClick = {
                                     onToggleFavorite()
                                     interactionBump++
