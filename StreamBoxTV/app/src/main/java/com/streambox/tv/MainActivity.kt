@@ -240,7 +240,7 @@ fun StreamBoxRoot(vm: MainViewModel) {
             onReturnToPrevious = { vm.returnToPreviousChannel() },
             onJumpToChannelNumber = { vm.jumpToChannelNumber(it) },
             onToggleFavorite = { vm.toggleFavorite(currentPlaying) },
-            onSavePosition = { id, pos -> vm.savePlaybackPosition(id, pos) }
+            onSavePosition = { ch, pos -> vm.savePlaybackPosition(ch, pos) }
         )
         return
     }
@@ -537,13 +537,18 @@ fun CatalogScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        val isSearching = searchQuery.isNotBlank()
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = if (section == AppSection.LIVE) "AO VIVO • CANAIS" else title.uppercase(),
+                text = when {
+                    isSearching -> "BUSCA EM TUDO (${channels.size})"
+                    section == AppSection.LIVE -> "AO VIVO • CANAIS"
+                    else -> title.uppercase()
+                },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp
@@ -557,7 +562,7 @@ fun CatalogScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchChange,
-                    placeholder = { Text("Buscar canal ou filme...") },
+                    placeholder = { Text("Buscar em tudo...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         IconButton(onClick = {
@@ -584,34 +589,43 @@ fun CatalogScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(20.dp)
-            ) {
-                items(categories) { cat ->
-                    val selected = cat == selectedCategory
-                    Column(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onSelectCategory(cat) }
-                            .padding(vertical = 4.dp, horizontal = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = cat,
-                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1
-                        )
-                        if (selected) {
-                            Spacer(Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .width(28.dp)
-                                    .height(2.dp)
-                                    .background(Color(0xFF009C3B), RoundedCornerShape(2.dp))
+            if (isSearching) {
+                Text(
+                    text = "Pesquisando em todas as categorias (Canais, Filmes e Séries)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFFFDF00),
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    items(categories) { cat ->
+                        val selected = cat == selectedCategory
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onSelectCategory(cat) }
+                                .padding(vertical = 4.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = cat,
+                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1
                             )
+                            if (selected) {
+                                Spacer(Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(28.dp)
+                                        .height(2.dp)
+                                        .background(Color(0xFF009C3B), RoundedCornerShape(2.dp))
+                                )
+                            }
                         }
                     }
                 }
@@ -633,7 +647,11 @@ fun CatalogScreen(
         if (channels.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Nenhum item encontrado. Adicione uma lista M3U8 ou Xtream Codes em 'Perfis / Listas'.",
+                    if (isSearching) {
+                        "Nenhum canal, filme ou série encontrado para \"${searchQuery.trim()}\"."
+                    } else {
+                        "Nenhum item encontrado. Adicione uma lista M3U8 ou Xtream Codes em 'Perfis / Listas'."
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -645,7 +663,12 @@ fun CatalogScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(channels, key = { it.id }) { ch ->
-                    ChannelCard(ch, lowMemoryMode = lowMemoryMode, onClick = { onClickChannel(ch) })
+                    ChannelCard(
+                        channel = ch,
+                        lowMemoryMode = lowMemoryMode,
+                        showTypeLabel = isSearching,
+                        onClick = { onClickChannel(ch) }
+                    )
                 }
             }
         }
@@ -656,6 +679,7 @@ fun CatalogScreen(
 fun ChannelCard(
     channel: ChannelEntity,
     lowMemoryMode: Boolean = false,
+    showTypeLabel: Boolean = false,
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -771,8 +795,19 @@ fun ChannelCard(
                     fontWeight = FontWeight.Bold
                 )
             }
+            val categoryLabel = if (showTypeLabel) {
+                val typePrefix = when (channel.contentType) {
+                    "LIVE" -> "Ao Vivo"
+                    "MOVIE" -> "Filme"
+                    "SERIES" -> "Série"
+                    else -> ""
+                }
+                if (typePrefix.isNotEmpty()) "$typePrefix • ${channel.category}" else channel.category
+            } else {
+                channel.category
+            }
             Text(
-                text = channel.category,
+                text = categoryLabel,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -1304,7 +1339,7 @@ fun SeriesDetailScreen(
             }
         } else {
             val firstEpFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-            LaunchedEffect(filteredEpisodes) {
+            LaunchedEffect(series.streamId, selectedSeason) {
                 runCatching { firstEpFocus.requestFocus() }
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1354,10 +1389,21 @@ fun SeriesDetailScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            val savedSec = ep.lastPositionMs / 1000L
+                            val epSubtitle = if (savedSec > 5L) {
+                                val h = savedSec / 3600L
+                                val m = (savedSec % 3600L) / 60L
+                                val s = savedSec % 60L
+                                val formatted = if (h > 0L) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+                                    else String.format(Locale.US, "%02d:%02d", m, s)
+                                "Continuar de $formatted • Toque OK para reproduzir"
+                            } else {
+                                "Toque OK no controle para reproduzir"
+                            }
                             Text(
-                                text = "Toque OK no controle para reproduzir",
+                                text = epSubtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (savedSec > 5L) Color(0xFFFFDF00) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

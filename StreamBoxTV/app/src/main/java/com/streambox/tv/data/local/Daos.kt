@@ -58,8 +58,25 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE profileId = :profileId AND contentType = :type AND category = :category ORDER BY id DESC LIMIT 120")
     fun observeByCategory(profileId: Long, type: String, category: String): Flow<List<ChannelEntity>>
 
-    @Query("SELECT * FROM channels WHERE profileId = :profileId AND (name LIKE '%' || :query || '%' OR category LIKE '%' || :query || '%') LIMIT 100")
+    @Query(
+        "SELECT * FROM channels WHERE profileId = :profileId " +
+            "AND (name LIKE '%' || :query || '%' OR category LIKE '%' || :query || '%') " +
+            "ORDER BY isAdult ASC, " +
+            "CASE WHEN name LIKE :query || '%' THEN 0 ELSE 1 END, " +
+            "CASE WHEN contentType = 'LIVE' THEN 0 WHEN contentType = 'MOVIE' THEN 1 ELSE 2 END, " +
+            "name ASC LIMIT 200"
+    )
     suspend fun search(profileId: Long, query: String): List<ChannelEntity>
+
+    @Query(
+        "SELECT * FROM channels WHERE profileId = :profileId " +
+            "AND (name LIKE '%' || :query || '%' OR category LIKE '%' || :query || '%') " +
+            "ORDER BY isAdult ASC, " +
+            "CASE WHEN name LIKE :query || '%' THEN 0 ELSE 1 END, " +
+            "CASE WHEN contentType = 'LIVE' THEN 0 WHEN contentType = 'MOVIE' THEN 1 ELSE 2 END, " +
+            "name ASC LIMIT 200"
+    )
+    fun observeSearch(profileId: Long, query: String): Flow<List<ChannelEntity>>
 
     @Query("UPDATE channels SET isFavorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: Long, favorite: Boolean)

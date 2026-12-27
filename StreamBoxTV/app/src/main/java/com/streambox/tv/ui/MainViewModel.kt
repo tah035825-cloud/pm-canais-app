@@ -142,60 +142,79 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ChannelQueryKey(profile, section, category, query, sort)
     }.flatMapLatest { key ->
         val profile = key.profile ?: return@flatMapLatest flowOf(emptyList())
+        val trimmedQuery = key.query.trim()
+        val isSearching = trimmedQuery.isNotEmpty()
         val cat = key.category
         val hasCat = !cat.isNullOrBlank() && cat != "Todas" && cat != "Todos"
-        val flow = when (key.section) {
-            AppSection.LIVE -> if (hasCat && cat != null) repo.observeByCategory(profile.id, ContentType.LIVE, cat) else repo.observeChannels(profile.id, ContentType.LIVE)
-            AppSection.MOVIES -> if (hasCat && cat != null) repo.observeByCategory(profile.id, ContentType.MOVIE, cat) else repo.observeChannels(profile.id, ContentType.MOVIE)
-            AppSection.SERIES -> if (hasCat && cat != null) repo.observeByCategory(profile.id, ContentType.SERIES, cat) else repo.observeChannels(profile.id, ContentType.SERIES)
-            AppSection.RECENT -> repo.observeRecent(profile.id)
-            AppSection.FAVORITES -> repo.observeFavorites(profile.id)
-            else -> flowOf(emptyList())
+        val flow = if (isSearching) {
+            repo.observeSearch(profile.id, trimmedQuery)
+        } else {
+            when (key.section) {
+                AppSection.LIVE -> if (hasCat && cat != null) repo.observeByCategory(profile.id, ContentType.LIVE, cat) else repo.observeChannels(profile.id, ContentType.LIVE)
+                AppSection.MOVIES -> if (hasCat && cat != null) repo.observeByCategory(profile.id, ContentType.MOVIE, cat) else repo.observeChannels(profile.id, ContentType.MOVIE)
+                AppSection.SERIES -> if (hasCat && cat != null) repo.observeByCategory(profile.id, ContentType.SERIES, cat) else repo.observeChannels(profile.id, ContentType.SERIES)
+                AppSection.RECENT -> repo.observeRecent(profile.id)
+                AppSection.FAVORITES -> repo.observeFavorites(profile.id)
+                else -> flowOf(emptyList())
+            }
         }
         flow.combine(flowOf(key)) { list, k ->
-            val q = k.query
-            val c = k.category
-            val filtered = list.filter { ch ->
-                val matchesCat = when {
-                    k.section == AppSection.RECENT -> true
-                    k.section == AppSection.FAVORITES -> when (c) {
-                        "Canais" -> ch.contentType == ContentType.LIVE.name
-                        "Filmes" -> ch.contentType == ContentType.MOVIE.name
-                        "Séries" -> ch.contentType == ContentType.SERIES.name
-                        else -> true
-                    }
-                    else -> c.isNullOrBlank() || c == "Todas" || ch.category == c
-                }
-                val matchesQuery = q.isBlank() || ch.name.contains(q, ignoreCase = true) ||
-                    ch.category.contains(q, ignoreCase = true)
-                matchesCat && matchesQuery
-            }
-            if (k.section == AppSection.RECENT) {
-                filtered
-            } else {
+            val q = k.query.trim()
+            if (q.isNotEmpty()) {
                 when (k.sortMode) {
-                    SortMode.NAME_ASC -> filtered.sortedWith(
+                    SortMode.NAME_ASC -> list.sortedWith(
                         compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
                             .thenByDescending { it.isFavorite }
                             .thenBy { it.name.lowercase() }
                     )
-                    SortMode.RATING -> filtered.sortedWith(
+                    SortMode.RATING -> list.sortedWith(
                         compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
                             .thenByDescending { parseRating(it.rating) }
                             .thenByDescending { extractYear(it) }
                     )
-                    SortMode.RECENT -> {
-                        if (k.section == AppSection.MOVIES || k.section == AppSection.SERIES) {
-                            filtered.sortedWith(
-                                compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
-                                    .thenByDescending { extractYear(it) }
-                                    .thenByDescending { extractNumericId(it.streamId) }
-                            )
-                        } else {
-                            filtered.sortedWith(
-                                compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
-                                    .thenByDescending { it.isFavorite }
-                            )
+                    SortMode.RECENT -> list // mantém ordenação de relevância vinda do SQL
+                }
+            } else {
+                val c = k.category
+                val filtered = list.filter { ch ->
+                    when {
+                        k.section == AppSection.RECENT -> true
+                        k.section == AppSection.FAVORITES -> when (c) {
+                            "Canais" -> ch.contentType == ContentType.LIVE.name
+                            "Filmes" -> ch.contentType == ContentType.MOVIE.name
+                            "Séries" -> ch.contentType == ContentType.SERIES.name
+                            else -> true
+                        }
+                        else -> c.isNullOrBlank() || c == "Todas" || ch.category == c
+                    }
+                }
+                if (k.section == AppSection.RECENT) {
+                    filtered
+                } else {
+                    when (k.sortMode) {
+                        SortMode.NAME_ASC -> filtered.sortedWith(
+                            compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
+                                .thenByDescending { it.isFavorite }
+                                .thenBy { it.name.lowercase() }
+                        )
+                        SortMode.RATING -> filtered.sortedWith(
+                            compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
+                                .thenByDescending { parseRating(it.rating) }
+                                .thenByDescending { extractYear(it) }
+                        )
+                        SortMode.RECENT -> {
+                            if (k.section == AppSection.MOVIES || k.section == AppSection.SERIES) {
+                                filtered.sortedWith(
+                                    compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
+                                        .thenByDescending { extractYear(it) }
+                                        .thenByDescending { extractNumericId(it.streamId) }
+                                )
+                            } else {
+                                filtered.sortedWith(
+                                    compareBy<ChannelEntity> { if (chIsAdult(it)) 1 else 0 }
+                                        .thenByDescending { it.isFavorite }
+                                )
+                            }
                         }
                     }
                 }
@@ -262,6 +281,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun selectSection(section: AppSection) {
         _selectedSection.value = section
         _selectedCategory.value = if (section == AppSection.FAVORITES) "Todos" else "Todas"
+        _searchQuery.value = ""
     }
 
     fun selectCategory(category: String) {
@@ -304,6 +324,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun positionKey(channel: ChannelEntity): String =
+        "${channel.profileId}_${channel.streamId}"
+
     private fun openSeriesEpisodes(series: ChannelEntity) {
         val profile = activeProfile.value ?: return
         _selectedSeries.value = series
@@ -313,7 +336,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = repo.getSeriesEpisodes(profile, series)
             _isLoadingEpisodes.value = false
             result.onSuccess { eps ->
-                _seriesEpisodes.value = eps
+                _seriesEpisodes.value = eps.map { ep ->
+                    ep.copy(lastPositionMs = parentalPrefs.getPlaybackPosition(positionKey(ep)))
+                }
                 if (eps.isEmpty()) {
                     _statusMessage.value = "Nenhum episódio encontrado para esta série."
                 }
@@ -358,7 +383,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             previousChannel = prev
             _hasPreviousChannel.value = true
         }
-        _playingChannel.value = channel
+        val resolvedChannel = when {
+            channel.streamId.startsWith("ep_") -> {
+                channel.copy(lastPositionMs = parentalPrefs.getPlaybackPosition(positionKey(channel)))
+            }
+            channel.contentType != ContentType.LIVE.name -> {
+                val saved = parentalPrefs.getPlaybackPosition(positionKey(channel))
+                channel.copy(lastPositionMs = if (saved > 5000L) saved else channel.lastPositionMs)
+            }
+            else -> channel
+        }
+        _playingChannel.value = resolvedChannel
         viewModelScope.launch {
             repo.markWatched(channel.id)
             _currentEpg.value = repo.getUpcomingEpg(channel.profileId, channel.epgChannelId)
@@ -422,6 +457,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.deleteProfile(profile)
             _statusMessage.value = "Perfil removido."
+        }
+    }
+
+    fun savePlaybackPosition(channel: ChannelEntity, positionMs: Long) {
+        parentalPrefs.savePlaybackPosition(positionKey(channel), positionMs)
+        if (channel.streamId.startsWith("ep_")) {
+            _seriesEpisodes.value = _seriesEpisodes.value.map { ep ->
+                if (ep.streamId == channel.streamId) ep.copy(lastPositionMs = positionMs) else ep
+            }
+        } else {
+            viewModelScope.launch {
+                repo.savePlaybackPosition(channel.id, positionMs)
+            }
         }
     }
 

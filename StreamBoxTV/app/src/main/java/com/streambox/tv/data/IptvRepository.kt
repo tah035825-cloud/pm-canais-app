@@ -48,6 +48,9 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
         db.channelDao().search(profileId, query)
     }
 
+    fun observeSearch(profileId: Long, query: String) =
+        db.channelDao().observeSearch(profileId, query)
+
     suspend fun getUpcomingEpg(profileId: Long, epgChannelId: String) = withContext(Dispatchers.IO) {
         if (epgChannelId.isBlank()) emptyList()
         else db.epgDao().getUpcomingForChannel(profileId, epgChannelId, System.currentTimeMillis())
@@ -74,7 +77,8 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
                                 streamId = "ep_$epId",
                                 name = "T${seasonKey}E${epNum.toString().padStart(2, '0')} • $epTitle",
                                 streamUrl = "$base/series/${profile.username}/${profile.password}/$epId.$ext",
-                                contentType = ContentType.MOVIE.name
+                                contentType = ContentType.MOVIE.name,
+                                lastPositionMs = 0L
                             )
                         )
                     }

@@ -1,9 +1,9 @@
 {
-  "latest_version_code": 26,
-  "latest_version_name": "2.0.2",
+  "latest_version_code": 28,
+  "latest_version_name": "2.0.4",
   "apk_url": "https://github.com/tah035825-cloud/pm-canais-app/releases/latest/download/PMCanais.apk",
   "force_update": false,
-  "changelog": "Patoense TV v2.0.2: agora a barra de cronologia (linha do tempo) é totalmente navegável pelo controle remoto! Aperte seta Cima nos botões para subir na barra, segure Esquerda/Direita para avançar rápido (15s → 30s → 1min → 2min) sem travar, OK para confirmar ou seta Baixo para voltar aos botões.",
+  "changelog": "Patoense TV v2.0.4: retomada individual corrigida! Agora cada filme e cada episódio de série salva exatamente onde você parou (sem misturar episódios), mostra 'Continuar de MM:SS' na lista da série e não perde o progresso quando a lista atualiza a cada 6h.",
   "default_server_url": "http://luinsponps.com",
   "backup_server_url": "",
   "notice": "Bem-vindo à Patoense TV!"

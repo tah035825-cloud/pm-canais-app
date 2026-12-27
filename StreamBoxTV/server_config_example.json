@@ -1,9 +1,9 @@
 {
-  "latest_version_code": 26,
-  "latest_version_name": "2.0.2",
+  "latest_version_code": 28,
+  "latest_version_name": "2.0.4",
   "apk_url": "https://github.com/tah035825-cloud/pm-canais-app/releases/latest/download/PMCanais.apk",
   "force_update": false,
-  "changelog": "Patoense TV v2.0.2: barra de cronologia navegável com aceleração progressiva (15s/30s/1min/2min) e navegação completa nos botões do player.",
+  "changelog": "Patoense TV v2.0.4: retomada individual de filmes e episódios de séries, aviso de tempo salvo na lista de episódios e preservação do progresso após atualização da lista.",
   "default_server_url": "http://luinsponps.com",
   "backup_server_url": "",
   "notice": "Bem-vindo à Patoense TV!"

@@ -4,6 +4,7 @@ import android.content.Context
 
 class ParentalPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("streambox_prefs", Context.MODE_PRIVATE)
+    private val posPrefs = context.getSharedPreferences("patoense_playback_positions", Context.MODE_PRIVATE)
 
     fun isEnabled(): Boolean = prefs.getBoolean(KEY_ENABLED, false)
 
@@ -42,6 +43,17 @@ class ParentalPreferences(context: Context) {
 
     fun setLastSyncTime(profileId: Long, timestampMs: Long) {
         prefs.edit().putLong("${KEY_LAST_SYNC_PREFIX}$profileId", timestampMs).apply()
+    }
+
+    fun getPlaybackPosition(key: String): Long =
+        posPrefs.getLong(key, 0L)
+
+    fun savePlaybackPosition(key: String, positionMs: Long) {
+        if (positionMs > 5000L) {
+            posPrefs.edit().putLong(key, positionMs).apply()
+        } else {
+            posPrefs.edit().remove(key).apply()
+        }
     }
 
     companion object {

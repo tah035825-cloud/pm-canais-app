@@ -96,7 +96,7 @@ fun VideoPlayerScreen(
     onReturnToPrevious: () -> Unit = {},
     onJumpToChannelNumber: (Int) -> Unit = {},
     onToggleFavorite: () -> Unit,
-    onSavePosition: (Long, Long) -> Unit = { _, _ -> }
+    onSavePosition: (ChannelEntity, Long) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     var showOverlay by remember { mutableStateOf(true) }
@@ -129,7 +129,7 @@ fun VideoPlayerScreen(
     var resizeModeIndex by remember { mutableStateOf(0) }
 
     val isVod = channel.contentType != "LIVE"
-    val latestChannelId by rememberUpdatedState(channel.id)
+    val latestChannel by rememberUpdatedState(channel)
     val latestStreamUrl by rememberUpdatedState(channel.streamUrl)
     val latestFallbackUrl by rememberUpdatedState(fallbackUrl)
     val latestSavedPos by rememberUpdatedState(channel.lastPositionMs)
@@ -243,8 +243,10 @@ fun VideoPlayerScreen(
         onDispose {
             runCatching {
                 val pos = exoPlayer.currentPosition
+                val dur = exoPlayer.duration
                 if (latestIsVod && pos > 5000L) {
-                    latestOnSavePosition(latestChannelId, pos)
+                    val toSave = if (dur > 60_000L && pos >= dur - 30_000L) 0L else pos
+                    latestOnSavePosition(latestChannel, toSave)
                 }
             }
             runCatching {

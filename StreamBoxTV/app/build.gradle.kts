@@ -13,8 +13,8 @@ android {
         applicationId = "com.streambox.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 26
-        versionName = "2.0.2"
+        versionCode = 28
+        versionName = "2.0.4"
         vectorDrawables {
             useSupportLibrary = true
         }
