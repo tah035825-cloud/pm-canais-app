@@ -81,6 +81,9 @@ interface ChannelDao {
     @Query("UPDATE channels SET isFavorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: Long, favorite: Boolean)
 
+    @Query("SELECT streamId FROM channels WHERE profileId = :profileId AND isFavorite = 1")
+    suspend fun getFavoriteStreamIds(profileId: Long): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(channels: List<ChannelEntity>)
 

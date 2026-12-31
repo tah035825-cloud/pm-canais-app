@@ -214,8 +214,7 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
                 )
             }
 
-        db.channelDao().deleteByProfile(profile.id)
-        db.channelDao().insertAll(items)
+        replaceChannelsPreservingFavorites(profile.id, items)
         return items.size
     }
 
@@ -225,8 +224,7 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
             if (!response.isSuccessful) error("Erro HTTP ${response.code} ao baixar lista M3U8")
             val stream = response.body?.byteStream() ?: error("Lista M3U8 vazia")
             val items = M3uParser.parse(profile.id, stream)
-            db.channelDao().deleteByProfile(profile.id)
-            db.channelDao().insertAll(items)
+            replaceChannelsPreservingFavorites(profile.id, items)
             return items.size
         }
     }
@@ -235,10 +233,22 @@ class IptvRepository(private val context: Context, private val db: AppDatabase) 
         val uri = Uri.parse(profile.serverUrl.trim())
         context.contentResolver.openInputStream(uri)?.use { stream ->
             val items = M3uParser.parse(profile.id, stream)
-            db.channelDao().deleteByProfile(profile.id)
-            db.channelDao().insertAll(items)
+            replaceChannelsPreservingFavorites(profile.id, items)
             return items.size
         } ?: error("Não foi possível abrir o arquivo M3U8")
+    }
+
+    private suspend fun replaceChannelsPreservingFavorites(profileId: Long, items: List<ChannelEntity>) {
+        val favIds = db.channelDao().getFavoriteStreamIds(profileId).toHashSet()
+        val merged = if (favIds.isEmpty()) {
+            items
+        } else {
+            items.map { ch ->
+                if (ch.streamId in favIds) ch.copy(isFavorite = true) else ch
+            }
+        }
+        db.channelDao().deleteByProfile(profileId)
+        db.channelDao().insertAll(merged)
     }
 
     private suspend fun syncXmltv(profileId: Long, epgUrl: String) {

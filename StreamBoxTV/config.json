@@ -1,9 +1,9 @@
 {
-  "latest_version_code": 28,
-  "latest_version_name": "2.0.4",
+  "latest_version_code": 29,
+  "latest_version_name": "2.0.5",
   "apk_url": "https://github.com/tah035825-cloud/pm-canais-app/releases/latest/download/PMCanais.apk",
   "force_update": false,
-  "changelog": "Patoense TV v2.0.4: retomada individual corrigida! Agora cada filme e cada episódio de série salva exatamente onde você parou (sem misturar episódios), mostra 'Continuar de MM:SS' na lista da série e não perde o progresso quando a lista atualiza a cada 6h.",
+  "changelog": "Patoense TV v2.0.5: favoritos agora são preservados mesmo após atualizar a lista manualmente ou na sincronização automática de 6 horas.",
   "default_server_url": "http://luinsponps.com",
   "backup_server_url": "",
   "notice": "Bem-vindo à Patoense TV!"
